@@ -1,0 +1,117 @@
+import { isClosedWay } from './parser.js';
+import { roadStyle, wayCategory, poiInfo, RAIL_STYLE } from './catalog.js';
+import { buildingSpec } from './buildings.js';
+
+export function makeProjector(nodes) {
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  for (const n of nodes.values()) {
+    minLat = Math.min(minLat, n.lat);
+    maxLat = Math.max(maxLat, n.lat);
+    minLon = Math.min(minLon, n.lon);
+    maxLon = Math.max(maxLon, n.lon);
+  }
+  if (!isFinite(minLat) || !isFinite(minLon)) throw new Error('Aucun nœud trouvé dans le fichier.');
+  const lat0 = (minLat + maxLat) / 2;
+  const lon0 = (minLon + maxLon) / 2;
+  const kLat = 111320;
+  const kLon = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  return {
+    lat0,
+    lon0,
+    project: (lat, lon) => ({ x: (lon - lon0) * kLon, z: -(lat - lat0) * kLat }),
+  };
+}
+
+export function joinRings(refLists) {
+  const segments = refLists.map((r) => r.slice());
+  const rings = [];
+  while (segments.length > 0) {
+    let ring = segments.shift();
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+      for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        const first = ring[0];
+        const last = ring[ring.length - 1];
+        if (last === s[0]) ring.push(...s.slice(1));
+        else if (last === s[s.length - 1]) ring.push(...s.slice(0, -1).reverse());
+        else if (first === s[s.length - 1]) ring.unshift(...s.slice(0, -1));
+        else if (first === s[0]) ring.unshift(...s.slice(1).reverse());
+        else continue;
+        segments.splice(i, 1);
+        progressed = true;
+        break;
+      }
+    }
+    if (ring[0] !== ring[ring.length - 1]) ring.push(ring[0]);
+    if (ring.length >= 4) rings.push(ring);
+  }
+  return rings;
+}
+
+export function buildSceneData(osm) {
+  const { project } = makeProjector(osm.nodes);
+  const pointOf = (ref) => {
+    const n = osm.nodes.get(ref);
+    return n ? project(n.lat, n.lon) : null;
+  };
+  const data = { buildings: [], roads: [], rails: [], water: [], green: [], other: [], pois: [] };
+  const toPoints = (refs) => {
+    const pts = refs.map(pointOf);
+    return pts.some((p) => p === null) ? null : pts;
+  };
+  for (const way of osm.ways.values()) {
+    if (way.refs.length < 2) continue;
+    const category = wayCategory(way.tags);
+    if (category === null) continue;
+    const pts = toPoints(way.refs);
+    if (pts === null) continue;
+    if (category === 'road') data.roads.push({ points: pts, style: roadStyle(way.tags.highway) });
+    else if (category === 'rail') data.rails.push({ points: pts, style: RAIL_STYLE });
+    else if (!isClosedWay(way.refs)) continue;
+    else if (category === 'building') {
+      const poly = pts.slice(0, -1);
+      data.buildings.push({ points: poly, ...buildingSpec(way.tags, poly) });
+    } else if (category === 'water') data.water.push(pts.slice(0, -1));
+    else if (category === 'green') data.green.push(pts.slice(0, -1));
+    else data.other.push(pts.slice(0, -1));
+  }
+  for (const rel of osm.relations) {
+    if (rel.tags.type !== 'multipolygon') continue;
+    const category = wayCategory(rel.tags);
+    if (category === null || category === 'road' || category === 'rail') continue;
+    const outerRefs = rel.members
+      .filter((m) => m.type === 'way' && (m.role === 'outer' || m.role === ''))
+      .map((m) => osm.ways.get(m.ref))
+      .filter((w) => w && w.refs.length >= 2)
+      .map((w) => w.refs);
+    for (const ring of joinRings(outerRefs)) {
+      const pts = toPoints(ring);
+      if (pts === null) continue;
+      const poly = pts.slice(0, -1);
+      if (category === 'building') data.buildings.push({ points: poly, ...buildingSpec(rel.tags, poly) });
+      else if (category === 'water') data.water.push(poly);
+      else if (category === 'green') data.green.push(poly);
+      else data.other.push(poly);
+    }
+  }
+  for (const node of osm.nodes.values()) {
+    const info = poiInfo(node.tags);
+    if (info === null) continue;
+    const p = project(node.lat, node.lon);
+    data.pois.push({ x: p.x, z: p.z, ...info });
+  }
+  data.stats = {
+    buildings: data.buildings.length,
+    roads: data.roads.length + data.rails.length,
+    water: data.water.length,
+    green: data.green.length,
+    other: data.other.length,
+    pois: data.pois.length,
+  };
+  return data;
+}

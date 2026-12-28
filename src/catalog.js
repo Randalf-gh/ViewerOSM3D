@@ -1,0 +1,56 @@
+const ROAD_STYLES = {
+  motorway: { color: 0xd84315, width: 14 },
+  trunk: { color: 0xe64a19, width: 12 },
+  primary: { color: 0xf57c00, width: 11 },
+  secondary: { color: 0xf9a825, width: 9 },
+  tertiary: { color: 0xfdd835, width: 7 },
+  residential: { color: 0xb0bec5, width: 6 },
+  unclassified: { color: 0xb0bec5, width: 6 },
+  pedestrian: { color: 0xb0bec5, width: 4 },
+  service: { color: 0x90a4ae, width: 4 },
+  track: { color: 0x90a4ae, width: 3 },
+  footway: { color: 0x81c784, width: 2 },
+  path: { color: 0x81c784, width: 2 },
+  steps: { color: 0x81c784, width: 2 },
+  cycleway: { color: 0x4db6ac, width: 2 },
+  default: { color: 0x90a4ae, width: 5 },
+};
+
+export const RAIL_STYLE = { color: 0x546e7a, width: 3 };
+
+const NON_ROAD_HIGHWAY = new Set(['no', 'planned', 'construction', 'proposed']);
+
+export function roadStyle(highway) {
+  return ROAD_STYLES[highway] || ROAD_STYLES.default;
+}
+
+export function wayCategory(tags) {
+  if (tags.building && tags.building !== 'no') return 'building';
+  if (tags.natural === 'water' || tags.waterway === 'riverbank' || tags.landuse === 'reservoir' || tags.leisure === 'swimming_pool') return 'water';
+  const greenLanduse = ['grass', 'forest', 'meadow', 'recreation_ground', 'village_green', 'cemetery', 'orchard', 'vineyard', 'allotments'];
+  const greenNatural = ['wood', 'scrub', 'heath', 'grassland'];
+  if (['park', 'garden', 'nature_reserve'].includes(tags.leisure) || greenLanduse.includes(tags.landuse) || greenNatural.includes(tags.natural)) return 'green';
+  if (tags.highway && !NON_ROAD_HIGHWAY.has(tags.highway)) return 'road';
+  if (tags.railway && !['no', 'planned', 'construction'].includes(tags.railway)) return 'rail';
+  if (tags.landuse || tags.natural || tags.leisure || tags.amenity || tags.boundary || tags.place || tags.military || tags.man_made) return 'area';
+  return null;
+}
+
+const POI_GROUPS = [
+  ['amenity', 0xff9800],
+  ['shop', 0xe91e63],
+  ['tourism', 0xf44336],
+  ['leisure', 0x66bb6a],
+  ['historic', 0xab47bc],
+  ['man_made', 0x8d6e63],
+  ['office', 0x42a5f5],
+  ['emergency', 0xff7043],
+  ['craft', 0x78909c],
+];
+
+export function poiInfo(tags) {
+  for (const [key, color] of POI_GROUPS) {
+    if (tags[key] && tags[key] !== 'no') return { color, type: key, value: tags[key], name: tags.name || '' };
+  }
+  return null;
+}

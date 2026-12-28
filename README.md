@@ -1,27 +1,48 @@
 # ViewerOSM3D
 
-Visualiseur 3D de fichiers OpenStreetMap (`.osm`) dans un fichier HTML autonome, basé sur [Three.js](https://threejs.org/).
+Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://threejs.org/).
 
 ## Fonctionnalités
 
 - Chargement local d'un fichier `.osm` (bouton de sélection ou glisser-déposer)
-- Bâtiments extrudés en 3D (hauteur via les tags `height` ou `building:levels`)
-- Routes avec largeur et couleur selon leur classe (`motorway`, `primary`, `footway`, ...)
-- Zones d'eau, espaces verts et autres zones (landuse, natural, leisure...)
+- Bâtiments extrudés en 3D (hauteur via `height` ou `building:levels`)
+- Couleur des bâtiments via `building:color` / `building:colour` (noms CSS, `#rgb`, `#rrggbb`, `rgb()`), couleur neutre par défaut
+- Formes de toit via `roof:shape` :
+  - `flat` : toit plat (défaut)
+  - `gable` : deux pans avec faisière (`mansard`, `gambrel`, `prism` sont approchés par cette forme)
+  - `hipped` / `half-hipped` / `dome` / `onion` etc. : approximation par reduction vers le centroïde
+  - `pyramidal` : pyramide vers un point
+- Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
+- Routes et rails avec largeur et couleur selon leur classe
+- Zones d'eau, espaces verts et autres zones
 - Points d'intérêt (amenity, shop, tourism, leisure, historic...)
 - Relations `multipolygon` (assemblage des contours extérieurs)
-- Navigation 3D : rotation, zoom et déplacement à la souris ou au tactile
 
 ## Utilisation
 
-Ouvrez `index.html` dans un navigateur récent (Chrome, Firefox, Edge, Safari), puis chargez votre fichier `.osm`.
-
-Une connexion Internet est nécessaire : Three.js est chargé depuis un CDN.
-
-Pour servir le dossier via un petit serveur local :
+Le code est splité en modules JavaScript locaux : ils doivent être servis en HTTP (l'ouverture directe de `index.html` en `file://` est bloquée par les navigateurs).
 
 ```bash
 npx serve .
+# puis ouvrir http://localhost:3000
 ```
 
-Ou activez GitHub Pages sur ce dépôt pour publier le visualiseur.
+Ou publiez le dépôt via GitHub Pages. Une connexion Internet est nécessaire pour charger Three.js depuis le CDN.
+
+## Structure
+
+- `index.html` : page, styles et importmap
+- `src/main.js` : interface utilisateur et chargement des fichiers
+- `src/parser.js` : parsing XML `.osm`
+- `src/catalog.js` : catégorisation des tags (routes, zones, POI)
+- `src/buildings.js` : hauteur, couleur et forme des toits
+- `src/roofs.js` : géométrie des toits (triangles)
+- `src/scene-data.js` : projection et préparation des données de la scène
+- `src/renderer.js` : rendu Three.js
+- `tests/logic.test.mjs` : tests unitaires de la logique
+
+## Tests
+
+```bash
+npm test
+```

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ViewerOSM3D — Visualiseur 3D de fichiers .osm</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #14181d; color: #e8eaed; overflow: hidden; }
+  #canvas-container { position: fixed; inset: 0; }
+  #panel { position: fixed; top: 12px; left: 12px; width: 310px; max-height: calc(100% - 24px); overflow-y: auto; background: rgba(24, 28, 33, 0.94); border: 1px solid #2c333b; border-radius: 10px; padding: 14px; }
+  h1 { font-size: 16px; margin: 0 0 10px; }
+  #drop-zone { display: block; border: 1px dashed #4a5560; border-radius: 8px; padding: 12px; text-align: center; cursor: pointer; margin-bottom: 10px; }
+  #drop-zone:hover { border-color: #8ab4f8; }
+  #drop-zone small { display: block; color: #9aa4af; margin-top: 4px; }
+  #stats { font-size: 12px; color: #c5cdd5; margin-bottom: 10px; word-break: break-all; }
+  #stats div { margin-top: 4px; line-height: 1.5; }
+  #legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 12px; margin-bottom: 10px; }
+  #legend span { display: flex; align-items: center; gap: 6px; }
+  #legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  button { background: #2c333b; color: #e8eaed; border: 1px solid #4a5560; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
+  button:hover { background: #3a434d; }
+  #help { font-size: 11px; color: #9aa4af; margin: 10px 0 0; line-height: 1.5; }
+  #error { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #b3261e; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; max-width: 80%; }
+</style>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div id="panel">
+  <h1>ViewerOSM3D</h1>
+  <label id="drop-zone" for="file-input">
+    <strong>Charger un fichier .osm</strong>
+    <small>Cliquez ou glissez-déposez un fichier partout dans la page</small>
+  </label>
+  <input id="file-input" type="file" accept=".osm,.xml,application/xml,text/xml" hidden />
+  <div id="stats"></div>
+  <div id="legend">
+    <span><i style="background:#c9c2b6"></i>Bâtiments (building:color)</span>
+    <span><i style="background:#1e88e5"></i>Eau</span>
+    <span><i style="background:#43a047"></i>Espaces verts</span>
+    <span><i style="background:#616b76"></i>Autres zones</span>
+    <span><i style="background:#f57c00"></i>Routes</span>
+    <span><i style="background:#e91e63"></i>Points d'intérêt</span>
+  </div>
+  <button id="fit-view" type="button">Recentrer la vue</button>
+  <p id="help">Rotation : clic-glisser · Zoom : molette · Déplacement : clic-droit-glisser.<br />Les modules JavaScript locaux doivent être servis en HTTP (npx serve) ou via GitHub Pages : l'ouverture directe en file:// est bloquée par les navigateurs.</p>
+</div>
+<div id="error" hidden></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

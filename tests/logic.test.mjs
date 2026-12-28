@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isClosedWay } from '../src/parser.js';
+import { roadStyle, wayCategory, poiInfo } from '../src/catalog.js';
+import { parseHeight, parseColor, buildingColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
+import { roofTriangles } from '../src/roofs.js';
+import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
+
+test('isClosedWay', () => {
+  assert.equal(isClosedWay(['1', '2', '1']), false);
+  assert.equal(isClosedWay(['1', '2', '3', '1']), true);
+});
+
+test('wayCategory', () => {
+  assert.equal(wayCategory({ building: 'yes' }), 'building');
+  assert.equal(wayCategory({ building: 'no', landuse: 'grass' }), 'green');
+  assert.equal(wayCategory({ natural: 'water' }), 'water');
+  assert.equal(wayCategory({ highway: 'primary' }), 'road');
+  assert.equal(wayCategory({ highway: 'construction' }), null);
+  assert.equal(wayCategory({ railway: 'rail' }), 'rail');
+  assert.equal(wayCategory({ landuse: 'farmland' }), 'area');
+  assert.equal(wayCategory({}), null);
+});
+
+test('roadStyle et poiInfo', () => {
+  assert.equal(roadStyle('motorway').width, 14);
+  assert.equal(roadStyle('unknown-road').width, 5);
+  assert.equal(poiInfo({ amenity: 'cafe' }).color, 0xff9800);
+  assert.equal(poiInfo({ shop: 'bakery', name: 'Boulangerie' }).name, 'Boulangerie');
+  assert.equal(poiInfo({}), null);
+  assert.equal(poiInfo({ building: 'yes' }), null);
+});
+
+test('parseHeight', () => {
+  assert.equal(parseHeight({ height: '25' }), 25);
+  assert.equal(parseHeight({ height: '25 m' }), 25);
+  assert.equal(parseHeight({ 'building:levels': '3' }), 9);
+  assert.equal(parseHeight({}), 8);
+  assert.equal(parseHeight({ height: 'abc' }), 8);
+});
+
+test('parseColor', () => {
+  assert.equal(parseColor('red', 0), 0xff0000);
+  assert.equal(parseColor('BLUE', 0), 0x0000ff);
+  assert.equal(parseColor('#f00', 0), 0xff0000);
+  assert.equal(parseColor('#ff0000', 0), 0xff0000);
+  assert.equal(parseColor('#ff000080', 0), 0xff0000);
+  assert.equal(parseColor('rgb(1, 2, 3)', 0), 0x010203);
+  assert.equal(parseColor('rgba(10,20,30,0.5)', 0), 0x0a141e);
+  assert.equal(parseColor('passthrough', 0x123456), 0x123456);
+  assert.equal(parseColor('', 0x123456), 0x123456);
+});
+
+test('buildingColor', () => {
+  assert.equal(buildingColor({ 'building:color': '#ff0000' }), 0xff0000);
+  assert.equal(buildingColor({ 'building:colour': 'blue' }), 0x0000ff);
+  assert.equal(buildingColor({ 'building:color': '#ff0000', 'building:colour': 'blue' }), 0xff0000);
+  assert.equal(buildingColor({}), DEFAULT_BUILDING_COLOR);
+});
+
+test('roofShape', () => {
+  assert.equal(roofShape({}), 'flat');
+  assert.equal(roofShape({ 'roof:shape': 'Flat' }), 'flat');
+  assert.equal(roofShape({ 'roof:shape': 'gable' }), 'gable');
+  assert.equal(roofShape({ 'roof:shape': 'mansard' }), 'gable');
+  assert.equal(roofShape({ 'roof:shape': 'gambrel' }), 'gable');
+  assert.equal(roofShape({ 'roof:shape': 'half-hipped' }), 'hipped');
+  assert.equal(roofShape({ 'roof:shape': 'dome' }), 'hipped');
+  assert.equal(roofShape({ 'roof:shape': 'onion' }), 'hipped');
+  assert.equal(roofShape({ 'roof:shape': 'pyramidal' }), 'pyramidal');
+  assert.equal(roofShape({ 'roof:shape': 'inconnu' }), 'hipped');
+});
+
+test('roofHeight', () => {
+  assert.equal(roofHeight({ 'roof:height': '5' }, 10), 5);
+  assert.equal(roofHeight({ 'roof:levels': '2' }, 10), 6);
+  assert.equal(roofHeight({}, 12), 4);
+  assert.equal(roofHeight({}, 3), 2);
+  assert.equal(roofHeight({}, 100), 6);
+});
+
+const rect30 = [{ x: 0, z: 0 }, { x: 30, z: 0 }, { x: 30, z: 30 }, { x: 0, z: 30 }];
+
+test('buildingSpec', () => {
+  const flat = buildingSpec({ height: '20' }, rect30);
+  assert.deepEqual(flat, { color: DEFAULT_BUILDING_COLOR, shape: 'flat', wallHeight: 20, roofHeight: 0 });
+  const gable = buildingSpec({ height: '20', 'roof:height': '4', 'roof:shape': 'gable', 'building:color': '#ff0000' }, rect30);
+  assert.deepEqual(gable, { color: 0xff0000, shape: 'gable', wallHeight: 16, roofHeight: 4 });
+  const estimated = buildingSpec({ height: '12', 'roof:shape': 'hipped' }, rect30);
+  assert.equal(estimated.roofHeight, 6);
+  assert.equal(estimated.wallHeight, 6);
+});
+
+const rect = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 6 }, { x: 0, z: 6 }];
+
+test('roofTriangles flat', () => {
+  assert.deepEqual(roofTriangles(rect, 8, 3, 'flat'), []);
+  assert.deepEqual(roofTriangles(rect, 8, 0, 'gable'), []);
+});
+
+test('roofTriangles gable produit une faisière et des pignons verticaux', () => {
+  const tris = roofTriangles(rect, 8, 3, 'gable');
+  assert.equal(tris.length, 6);
+  const ys = tris.flat().map((v) => v[1]);
+  assert.equal(Math.max(...ys), 11);
+  assert.ok(ys.includes(8));
+  const ridge = tris.flat().filter((v) => v[1] === 11);
+  assert.ok(ridge.every((v) => v[2] === 3));
+});
+
+test('roofTriangles pyramidal converge vers le centroïde', () => {
+  const tris = roofTriangles(rect, 8, 3, 'pyramidal');
+  assert.equal(tris.length, 4);
+  const tops = tris.flat().filter((v) => v[1] === 11);
+  assert.ok(tops.length > 0);
+  assert.ok(tops.every((v) => v[0] === 5 && v[2] === 3));
+});
+
+test('roofTriangles hipped a un petit faîtage plan', () => {
+  const tris = roofTriangles(rect, 8, 3, 'hipped');
+  assert.equal(tris.length, 10);
+});
+
+test('joinRings assemble les segments dans tous les sens', () => {
+  assert.deepEqual(joinRings([['1', '2', '3'], ['3', '4', '5'], ['5', '6', '1']]), [['1', '2', '3', '4', '5', '6', '1']]);
+  assert.deepEqual(joinRings([['1', '2', '3'], ['5', '4', '3'], ['5', '6', '1']]), [['1', '2', '3', '4', '5', '6', '1']]);
+  assert.deepEqual(joinRings([['3', '4', '5'], ['1', '2', '3']]), [['1', '2', '3', '4', '5', '1']]);
+  assert.deepEqual(joinRings([['2', '3', '4'], ['2', '1']]), [['1', '2', '3', '4', '1']]);
+});
+
+test('makeProjector centre et convertit en mètres', () => {
+  const nodes = new Map([
+    ['1', { lat: 48.85, lon: 2.35 }],
+    ['2', { lat: 48.853, lon: 2.352 }],
+  ]);
+  const { project, lat0, lon0 } = makeProjector(nodes);
+  assert.ok(Math.abs(lat0 - 48.8515) < 1e-9);
+  assert.ok(Math.abs(lon0 - 2.351) < 1e-9);
+  const p = project(48.85, 2.351);
+  assert.ok(Math.abs(p.x) < 1e-9);
+  assert.ok(Math.abs(p.z - 166.98) < 0.01);
+});
+
+function sampleOsm() {
+  const node = (id, lat, lon, tags = {}) => [id, { lat, lon, tags }];
+  const way = (id, refs, tags = {}) => [id, { refs, tags }];
+  return {
+    nodes: new Map([
+      node('1', 48.85, 2.35, { amenity: 'cafe', name: 'Café Test' }),
+      node('2', 48.85, 2.351),
+      node('3', 48.851, 2.351),
+      node('4', 48.851, 2.35),
+      node('5', 48.852, 2.35),
+      node('6', 48.852, 2.351),
+      node('7', 48.853, 2.351),
+      node('8', 48.853, 2.35),
+      node('9', 48.85, 2.352),
+      node('101', 48.851, 2.352),
+      node('102', 48.852, 2.352),
+      node('103', 48.8515, 2.3505, { shop: 'bakery' }),
+    ]),
+    ways: new Map([
+      way('100', ['2', '3', '4', '1', '2'], { building: 'yes', 'building:levels': '4', 'building:color': '#ff0000', 'roof:shape': 'gable' }),
+      way('101', ['9', '101', '102'], { highway: 'primary' }),
+      way('102', ['5', '6', '7', '8', '5'], { natural: 'water' }),
+      way('103', ['4', '3', '6', '5', '4'], { leisure: 'park' }),
+      way('104', ['1', '9'], { highway: 'footway' }),
+      way('105', ['9', '102', '6', '3', '101', '9'], { landuse: 'farmland' }),
+      way('106', ['5', '6', '7']),
+      way('107', ['7', '8', '5']),
+      way('108', ['1', '4', '3', '2', '1'], { building: 'yes', 'building:colour': 'blue', height: '10', 'roof:shape': 'flat' }),
+    ]),
+    relations: [
+      {
+        members: [
+          { type: 'way', ref: '106', role: 'outer' },
+          { type: 'way', ref: '107', role: 'outer' },
+        ],
+        tags: { type: 'multipolygon', natural: 'water' },
+      },
+    ],
+  };
+}
+
+test('buildSceneData catégorise et applique couleur et toit', () => {
+  const data = buildSceneData(sampleOsm());
+  assert.deepEqual(data.stats, { buildings: 2, roads: 2, water: 2, green: 1, other: 1, pois: 2 });
+  const [gable, flat] = data.buildings;
+  assert.equal(gable.color, 0xff0000);
+  assert.equal(gable.shape, 'gable');
+  assert.equal(gable.roofHeight, 6);
+  assert.equal(gable.wallHeight, 6);
+  assert.equal(gable.points.length, 4);
+  assert.equal(flat.color, 0x0000ff);
+  assert.equal(flat.shape, 'flat');
+  assert.equal(flat.roofHeight, 0);
+  assert.equal(flat.wallHeight, 10);
+  assert.equal(data.roads[0].style.width, 11);
+  assert.ok(data.pois.some((p) => p.type === 'amenity' && p.name === 'Café Test'));
+  assert.ok(data.pois.some((p) => p.type === 'shop'));
+});

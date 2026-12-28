@@ -64,7 +64,15 @@ export function buildSceneData(osm) {
     const pts = refs.map(pointOf);
     return pts.some((p) => p === null) ? null : pts;
   };
-  for (const way of osm.ways.values()) {
+  const buildingRelationRoles = new Map();
+  for (const rel of osm.relations) {
+    if (rel.tags.type !== 'building') continue;
+    for (const m of rel.members) {
+      if (m.type === 'way' && (m.role === 'outline' || m.role === 'part')) buildingRelationRoles.set(m.ref, m.role);
+    }
+  }
+  for (const [wayId, way] of osm.ways) {
+    if (buildingRelationRoles.has(wayId)) continue;
     if (way.refs.length < 2) continue;
     const category = wayCategory(way.tags);
     if (category === null) continue;
@@ -81,6 +89,18 @@ export function buildSceneData(osm) {
     else data.other.push(pts.slice(0, -1));
   }
   for (const rel of osm.relations) {
+    if (rel.tags.type === 'building') {
+      for (const m of rel.members) {
+        if (m.type !== 'way' || m.role !== 'part') continue;
+        const way = osm.ways.get(m.ref);
+        if (!way || !isClosedWay(way.refs)) continue;
+        const pts = toPoints(way.refs);
+        if (pts === null) continue;
+        const poly = pts.slice(0, -1);
+        data.buildings.push({ points: poly, ...buildingSpec({ ...rel.tags, ...way.tags }, poly) });
+      }
+      continue;
+    }
     if (rel.tags.type !== 'multipolygon') continue;
     const category = wayCategory(rel.tags);
     if (category === null || category === 'road' || category === 'rail') continue;

@@ -17,6 +17,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Zones d'eau, espaces verts et autres zones
 - Points d'intérêt (amenity, shop, tourism, leisure, historic...)
 - Relations `multipolygon` (assemblage des contours extérieurs)
+- Relations `type=building` : les ways de rôle `outline` sont ignorés, les ways de rôle `part` sont affichés comme bâtiments (hauteur, couleur, toit...) avec héritage des tags de la relation, surchargeables par ceux de la partie
 
 ## Utilisation
 

@@ -199,3 +199,44 @@ test('buildSceneData catégorise et applique couleur et toit', () => {
   assert.ok(data.pois.some((p) => p.type === 'amenity' && p.name === 'Café Test'));
   assert.ok(data.pois.some((p) => p.type === 'shop'));
 });
+
+test('buildSceneData relations type=building : outline ignoré, parts affichées', () => {
+  const node = (id, lat, lon, tags = {}) => [id, { lat, lon, tags }];
+  const way = (id, refs, tags = {}) => [id, { refs, tags }];
+  const osm = {
+    nodes: new Map([
+      node('1', 48.85, 2.35),
+      node('2', 48.85, 2.351),
+      node('3', 48.851, 2.351),
+      node('4', 48.851, 2.35),
+      node('5', 48.852, 2.35),
+      node('6', 48.852, 2.351),
+      node('7', 48.853, 2.351),
+      node('8', 48.853, 2.35),
+    ]),
+    ways: new Map([
+      way('w1', ['1', '2', '3', '4', '1'], { building: 'yes', height: '20' }),
+      way('w2', ['5', '6', '7', '8', '5'], { building: 'yes', 'building:part': 'yes', height: '12', 'building:color': '#00ff00' }),
+      way('w3', ['1', '2', '3', '4', '1'], { 'building:part': 'yes' }),
+    ]),
+    relations: [
+      {
+        members: [
+          { type: 'way', ref: 'w1', role: 'outline' },
+          { type: 'way', ref: 'w2', role: 'part' },
+          { type: 'way', ref: 'w3', role: 'part' },
+        ],
+        tags: { type: 'building', height: '9', 'building:color': '#ff0000' },
+      },
+    ],
+  };
+  const data = buildSceneData(osm);
+  assert.equal(data.stats.buildings, 2);
+  const [part1, part2] = data.buildings;
+  assert.equal(part1.color, 0x00ff00);
+  assert.equal(part1.wallHeight, 12);
+  assert.equal(part1.roofHeight, 0);
+  assert.equal(part1.shape, 'flat');
+  assert.equal(part2.color, 0xff0000);
+  assert.equal(part2.wallHeight, 9);
+});

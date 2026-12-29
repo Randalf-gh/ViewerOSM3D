@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isClosedWay } from '../src/parser.js';
-import { roadStyle, wayCategory, poiInfo } from '../src/catalog.js';
+import { roadStyle, wayCategory, poiInfo, poiModel } from '../src/catalog.js';
 import { parseHeight, parseColor, buildingColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
 import { roofTriangles } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
@@ -29,6 +29,19 @@ test('roadStyle et poiInfo', () => {
   assert.equal(poiInfo({ shop: 'bakery', name: 'Boulangerie' }).name, 'Boulangerie');
   assert.equal(poiInfo({}), null);
   assert.equal(poiInfo({ building: 'yes' }), null);
+});
+
+test('poiModel reconnaît les éléments courants en 3D', () => {
+  assert.equal(poiModel({ natural: 'tree' }).model, 'tree');
+  assert.equal(poiModel({ amenity: 'bench' }).model, 'bench');
+  assert.equal(poiModel({ emergency: 'fire_hydrant' }).model, 'fireHydrant');
+  assert.equal(poiModel({ amenity: 'waste_basket' }).model, 'wasteBasket');
+  assert.equal(poiModel({ highway: 'street_lamp' }).model, 'streetLamp');
+  assert.equal(poiModel({ highway: 'bollard' }).model, 'bollard');
+  assert.equal(poiModel({ amenity: 'cafe' }), null);
+  assert.equal(poiInfo({ natural: 'tree' }).model, 'tree');
+  assert.equal(poiInfo({ amenity: 'bench' }).model, 'bench');
+  assert.equal(poiInfo({ amenity: 'cafe' }).model, null);
 });
 
 test('parseHeight', () => {
@@ -158,6 +171,9 @@ function sampleOsm() {
       node('101', 48.851, 2.352),
       node('102', 48.852, 2.352),
       node('103', 48.8515, 2.3505, { shop: 'bakery' }),
+      node('104', 48.8505, 2.3505, { amenity: 'bench' }),
+      node('105', 48.8505, 2.3515, { natural: 'tree' }),
+      node('106', 48.8515, 2.3515, { emergency: 'fire_hydrant' }),
     ]),
     ways: new Map([
       way('100', ['2', '3', '4', '1', '2'], { building: 'yes', 'building:levels': '4', 'building:color': '#ff0000', 'roof:shape': 'gable' }),
@@ -184,7 +200,7 @@ function sampleOsm() {
 
 test('buildSceneData catégorise et applique couleur et toit', () => {
   const data = buildSceneData(sampleOsm());
-  assert.deepEqual(data.stats, { buildings: 2, roads: 2, water: 2, green: 1, other: 1, pois: 2 });
+  assert.deepEqual(data.stats, { buildings: 2, roads: 2, water: 2, green: 1, other: 1, pois: 5 });
   const [gable, flat] = data.buildings;
   assert.equal(gable.color, 0xff0000);
   assert.equal(gable.shape, 'gable');
@@ -198,6 +214,10 @@ test('buildSceneData catégorise et applique couleur et toit', () => {
   assert.equal(data.roads[0].style.width, 11);
   assert.ok(data.pois.some((p) => p.type === 'amenity' && p.name === 'Café Test'));
   assert.ok(data.pois.some((p) => p.type === 'shop'));
+  assert.equal(data.pois.find((p) => p.type === 'amenity' && p.name === 'Café Test').model, null);
+  assert.ok(data.pois.some((p) => p.model === 'bench'));
+  assert.ok(data.pois.some((p) => p.model === 'tree'));
+  assert.ok(data.pois.some((p) => p.model === 'fireHydrant'));
 });
 
 test('buildSceneData relations type=building : outline ignoré, parts affichées', () => {

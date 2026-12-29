@@ -175,16 +175,19 @@ export function createViewer(container) {
     addMerged(roadGeos, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     addMerged(buildingGeometries(data.buildings), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }));
     const pointPois = [];
+    const modelObjects = [];
     for (const poi of data.pois) {
       const object = poi.model ? createPoiObject(poi) : null;
       if (object) {
         object.position.set(poi.x, 0, poi.z);
+        object.userData.poi = poi;
+        modelObjects.push(object);
         content.add(object);
       } else {
         pointPois.push(poi);
       }
     }
-    popup.setPois(pointPois);
+    popup.setPois(pointPois, modelObjects);
     if (pointPois.length > 0) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pointPois.flatMap((p) => [p.x, 15, p.z]), 3));

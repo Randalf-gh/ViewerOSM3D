@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
-const HOVER_RADIUS = 14;
+const HOVER_RADIUS = 18;
 const POPUP_OFFSET = 14;
 const POPUP_MARGIN = 8;
+const CLICK_TOLERANCE = 5;
 
 export function findClosestPoi(pois, camera, rect, x, y, radius = HOVER_RADIUS) {
   const projected = new THREE.Vector3();
@@ -25,6 +26,11 @@ export function findClosestPoi(pois, camera, rect, x, y, radius = HOVER_RADIUS) 
 
 export function createPoiPopup(element, camera, domElement) {
   let pois = [];
+  let modelObjects = [];
+  let pointerDown = null;
+  let dragged = false;
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
 
   function hide() {
     element.hidden = true;
@@ -54,25 +60,74 @@ export function createPoiPopup(element, camera, domElement) {
     element.style.top = `${Math.max(POPUP_MARGIN, top)}px`;
   }
 
+  function findModelPoi(event) {
+    if (modelObjects.length === 0) return null;
+    const rect = domElement.getBoundingClientRect();
+    pointer.set(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    camera.updateMatrixWorld();
+    for (const object of modelObjects) object.updateMatrixWorld(true);
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(modelObjects, true);
+    for (const hit of hits) {
+      let object = hit.object;
+      while (object) {
+        if (object.userData.poi) return object.userData.poi;
+        object = object.parent;
+      }
+    }
+    return null;
+  }
+
+  function pick(event) {
+    const modelPoi = findModelPoi(event);
+    if (modelPoi) return modelPoi;
+    const rect = domElement.getBoundingClientRect();
+    return findClosestPoi(pois, camera, rect, event.clientX - rect.left, event.clientY - rect.top);
+  }
+
   function onPointerMove(event) {
+    if (pointerDown && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > CLICK_TOLERANCE) dragged = true;
     if (event.buttons !== 0) {
       hide();
       return;
     }
-    const rect = domElement.getBoundingClientRect();
-    const closest = findClosestPoi(pois, camera, rect, event.clientX - rect.left, event.clientY - rect.top);
+    const closest = pick(event);
+    if (closest) show(closest, event);
+    else hide();
+  }
+
+  function onPointerDown(event) {
+    pointerDown = { x: event.clientX, y: event.clientY };
+    dragged = false;
+  }
+
+  function onClick(event) {
+    const isClick = pointerDown && !dragged && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) <= CLICK_TOLERANCE;
+    pointerDown = null;
+    if (!isClick) {
+      hide();
+      return;
+    }
+    const closest = pick(event);
     if (closest) show(closest, event);
     else hide();
   }
 
   domElement.addEventListener('pointermove', onPointerMove);
+  domElement.addEventListener('pointerdown', onPointerDown);
+  domElement.addEventListener('click', onClick);
   domElement.addEventListener('pointerleave', hide);
-  domElement.addEventListener('pointerdown', hide);
   domElement.addEventListener('wheel', hide);
 
   return {
-    setPois(value) {
+    setPois(value, models = []) {
       pois = value;
+      modelObjects = models;
+      pointerDown = null;
+      dragged = false;
       hide();
     },
     hide,

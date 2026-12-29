@@ -36,6 +36,19 @@ export function wayCategory(tags) {
   return null;
 }
 
+const POI_MODEL_DEFINITIONS = [
+  { model: 'tree', key: 'natural', value: 'tree', color: 0x2e7d32 },
+  { model: 'bench', key: 'amenity', value: 'bench', color: 0x8d6e63 },
+  { model: 'fireHydrant', key: 'emergency', value: 'fire_hydrant', color: 0xd32f2f },
+  { model: 'wasteBasket', key: 'amenity', value: 'waste_basket', color: 0x546e7a },
+  { model: 'streetLamp', key: 'highway', value: 'street_lamp', color: 0xffd54f },
+  { model: 'bollard', key: 'highway', value: 'bollard', color: 0x90a4ae },
+];
+
+export function poiModel(tags) {
+  return POI_MODEL_DEFINITIONS.find((definition) => tags[definition.key] === definition.value) || null;
+}
+
 const POI_GROUPS = [
   ['amenity', 0xff9800],
   ['shop', 0xe91e63],
@@ -49,8 +62,14 @@ const POI_GROUPS = [
 ];
 
 export function poiInfo(tags) {
+  const model = poiModel(tags);
   for (const [key, color] of POI_GROUPS) {
-    if (tags[key] && tags[key] !== 'no') return { color, type: key, value: tags[key], name: tags.name || '' };
+    if (tags[key] && tags[key] !== 'no') {
+      return { color, type: key, value: tags[key], name: tags.name || '', model: model ? model.model : null };
+    }
+  }
+  if (model) {
+    return { color: model.color, type: model.key, value: model.value, name: tags.name || '', model: model.model };
   }
   return null;
 }

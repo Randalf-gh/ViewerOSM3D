@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roofTriangles, extrusionColors } from './roofs.js';
+import { createPoiObject } from './poi-models.js';
 
 export function createViewer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -170,10 +171,20 @@ export function createViewer(container) {
     ];
     addMerged(roadGeos, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     addMerged(buildingGeometries(data.buildings), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }));
-    if (data.pois.length > 0) {
+    const pointPois = [];
+    for (const poi of data.pois) {
+      const object = poi.model ? createPoiObject(poi) : null;
+      if (object) {
+        object.position.set(poi.x, 0, poi.z);
+        content.add(object);
+      } else {
+        pointPois.push(poi);
+      }
+    }
+    if (pointPois.length > 0) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(data.pois.flatMap((p) => [p.x, 15, p.z]), 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(data.pois.flatMap((p) => {
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pointPois.flatMap((p) => [p.x, 15, p.z]), 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(pointPois.flatMap((p) => {
         const c = new THREE.Color(p.color);
         return [c.r, c.g, c.b];
       }), 3));

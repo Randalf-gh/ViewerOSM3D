@@ -123,7 +123,7 @@ export function buildSceneData(osm) {
     const info = poiInfo(node.tags);
     if (info === null) continue;
     const p = project(node.lat, node.lon);
-    data.pois.push({ x: p.x, z: p.z, ...info });
+    data.pois.push({ x: p.x, z: p.z, ...info, tags: { ...node.tags } });
   }
   data.stats = {
     buildings: data.buildings.length,

@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roofTriangles, extrusionColors } from './roofs.js';
 import { createPoiObject } from './poi-models.js';
+import { createConstantSpeedNavigation } from './navigation.js';
+import { createPoiPopup } from './poi-popup.js';
 
 export function createViewer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -15,8 +17,9 @@ export function createViewer(container) {
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 2000000);
   camera.position.set(300, 400, 300);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
+  const navigation = createConstantSpeedNavigation(controls, camera, renderer.domElement);
+  const popup = createPoiPopup(document.getElementById('poi-popup'), camera, renderer.domElement);
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -181,6 +184,7 @@ export function createViewer(container) {
         pointPois.push(poi);
       }
     }
+    popup.setPois(pointPois);
     if (pointPois.length > 0) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pointPois.flatMap((p) => [p.x, 15, p.z]), 3));
@@ -192,6 +196,7 @@ export function createViewer(container) {
       content.add(new THREE.Points(geo, mat));
     }
     const maxDim = fitView();
+    navigation.setSpan(maxDim > 0 ? maxDim : 100);
     if (maxDim > 0) {
       const grid = new THREE.GridHelper(maxDim * 1.4, 14, 0x37474f, 0x263238);
       grid.position.y = -0.05;
@@ -205,6 +210,7 @@ export function createViewer(container) {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
   renderer.setAnimationLoop(() => {
+    navigation.update();
     controls.update();
     renderer.render(scene, camera);
   });

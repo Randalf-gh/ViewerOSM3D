@@ -6,6 +6,24 @@ export function roofTriangles(points, wallHeight, roofHeight, shape) {
   return hippedTriangles(points, wallHeight, top, 0.25);
 }
 
+export function extrusionColors(groups, vertexCount, wallColor, roofColor) {
+  const colors = new Float32Array(vertexCount * 3);
+  for (let i = 0; i < vertexCount; i++) {
+    colors[i * 3] = wallColor.r;
+    colors[i * 3 + 1] = wallColor.g;
+    colors[i * 3 + 2] = wallColor.b;
+  }
+  for (const group of groups) {
+    if (group.materialIndex !== 0) continue;
+    for (let i = group.start; i < group.start + group.count; i++) {
+      colors[i * 3] = roofColor.r;
+      colors[i * 3 + 1] = roofColor.g;
+      colors[i * 3 + 2] = roofColor.b;
+    }
+  }
+  return colors;
+}
+
 function centroid(points) {
   let x = 0;
   let z = 0;

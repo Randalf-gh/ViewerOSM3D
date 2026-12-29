@@ -7,6 +7,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Chargement local d'un fichier `.osm` (bouton de sélection ou glisser-déposer)
 - Bâtiments extrudés en 3D (hauteur via `height` ou `building:levels`)
 - Couleur des bâtiments via `building:color` / `building:colour` (noms CSS, `#rgb`, `#rrggbb`, `rgb()`), couleur neutre par défaut
+- Couleur des toits via `roof:color` / `roof:colour`, avec repli sur la couleur du bâtiment ; pour un toit plat, le dessus de l’extrusion prend cette couleur
 - Formes de toit via `roof:shape` :
   - `flat` : toit plat (défaut)
   - `gable` : deux pans avec faisière (`mansard`, `gambrel`, `prism` sont approchés par cette forme)

@@ -70,6 +70,10 @@ export function buildingColor(tags) {
   return parseColor(tags['building:color'] || tags['building:colour'], DEFAULT_BUILDING_COLOR);
 }
 
+export function roofColor(tags) {
+  return parseColor(tags['roof:color'] || tags['roof:colour'], buildingColor(tags));
+}
+
 export function roofShape(tags) {
   const raw = (tags['roof:shape'] || 'flat').trim().toLowerCase();
   if (raw === 'flat') return 'flat';
@@ -108,8 +112,9 @@ function minDimension(points) {
 export function buildingSpec(tags, points) {
   const totalHeight = parseHeight(tags);
   const color = buildingColor(tags);
+  const roofC = roofColor(tags);
   const shape = roofShape(tags);
-  if (shape === 'flat') return { color, shape, wallHeight: totalHeight, roofHeight: 0 };
+  if (shape === 'flat') return { color, roofColor: roofC, shape, wallHeight: totalHeight, roofHeight: 0 };
   const roofH = roofHeight(tags, minDimension(points));
-  return { color, shape, wallHeight: Math.max(totalHeight - roofH, 1), roofHeight: roofH };
+  return { color, roofColor: roofC, shape, wallHeight: Math.max(totalHeight - roofH, 1), roofHeight: roofH };
 }

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isClosedWay } from '../src/parser.js';
 import { roadStyle, wayCategory, poiInfo, poiModel } from '../src/catalog.js';
-import { parseHeight, parseColor, buildingColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
-import { roofTriangles } from '../src/roofs.js';
+import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
+import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 
 test('isClosedWay', () => {
@@ -94,14 +94,40 @@ test('roofHeight', () => {
 
 const rect30 = [{ x: 0, z: 0 }, { x: 30, z: 0 }, { x: 30, z: 30 }, { x: 0, z: 30 }];
 
+test('roofColor', () => {
+  assert.equal(roofColor({ 'roof:color': '#00ff00', 'building:color': '#ff0000' }), 0x00ff00);
+  assert.equal(roofColor({ 'roof:colour': 'blue', 'building:color': '#ff0000' }), 0x0000ff);
+  assert.equal(roofColor({ 'building:color': '#ff0000' }), 0xff0000);
+  assert.equal(roofColor({}), DEFAULT_BUILDING_COLOR);
+});
+
 test('buildingSpec', () => {
   const flat = buildingSpec({ height: '20' }, rect30);
-  assert.deepEqual(flat, { color: DEFAULT_BUILDING_COLOR, shape: 'flat', wallHeight: 20, roofHeight: 0 });
+  assert.deepEqual(flat, { color: DEFAULT_BUILDING_COLOR, roofColor: DEFAULT_BUILDING_COLOR, shape: 'flat', wallHeight: 20, roofHeight: 0 });
   const gable = buildingSpec({ height: '20', 'roof:height': '4', 'roof:shape': 'gable', 'building:color': '#ff0000' }, rect30);
-  assert.deepEqual(gable, { color: 0xff0000, shape: 'gable', wallHeight: 16, roofHeight: 4 });
+  assert.deepEqual(gable, { color: 0xff0000, roofColor: 0xff0000, shape: 'gable', wallHeight: 16, roofHeight: 4 });
+  const coloredRoof = buildingSpec({ height: '20', 'roof:height': '4', 'roof:shape': 'gable', 'building:color': '#ff0000', 'roof:color': '#0000ff' }, rect30);
+  assert.equal(coloredRoof.color, 0xff0000);
+  assert.equal(coloredRoof.roofColor, 0x0000ff);
   const estimated = buildingSpec({ height: '12', 'roof:shape': 'hipped' }, rect30);
   assert.equal(estimated.roofHeight, 6);
   assert.equal(estimated.wallHeight, 6);
+});
+
+test('extrusionColors colorie les caps en roofColor et les côtés en wallColor', () => {
+  const groups = [{ start: 0, count: 6, materialIndex: 0 }, { start: 6, count: 12, materialIndex: 1 }];
+  const wall = { r: 1, g: 0, b: 0 };
+  const roof = { r: 0, g: 0, b: 1 };
+  const colors = extrusionColors(groups, 18, wall, roof);
+  assert.equal(colors.length, 54);
+  for (let i = 0; i < 6; i++) {
+    assert.equal(colors[i * 3], 0);
+    assert.equal(colors[i * 3 + 2], 1);
+  }
+  for (let i = 6; i < 18; i++) {
+    assert.equal(colors[i * 3], 1);
+    assert.equal(colors[i * 3 + 2], 0);
+  }
 });
 
 const rect = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 6 }, { x: 0, z: 6 }];
@@ -176,7 +202,7 @@ function sampleOsm() {
       node('106', 48.8515, 2.3515, { emergency: 'fire_hydrant' }),
     ]),
     ways: new Map([
-      way('100', ['2', '3', '4', '1', '2'], { building: 'yes', 'building:levels': '4', 'building:color': '#ff0000', 'roof:shape': 'gable' }),
+      way('100', ['2', '3', '4', '1', '2'], { building: 'yes', 'building:levels': '4', 'building:color': '#ff0000', 'roof:shape': 'gable', 'roof:color': '#ffff00' }),
       way('101', ['9', '101', '102'], { highway: 'primary' }),
       way('102', ['5', '6', '7', '8', '5'], { natural: 'water' }),
       way('103', ['4', '3', '6', '5', '4'], { leisure: 'park' }),
@@ -203,11 +229,13 @@ test('buildSceneData catégorise et applique couleur et toit', () => {
   assert.deepEqual(data.stats, { buildings: 2, roads: 2, water: 2, green: 1, other: 1, pois: 5 });
   const [gable, flat] = data.buildings;
   assert.equal(gable.color, 0xff0000);
+  assert.equal(gable.roofColor, 0xffff00);
   assert.equal(gable.shape, 'gable');
   assert.equal(gable.roofHeight, 6);
   assert.equal(gable.wallHeight, 6);
   assert.equal(gable.points.length, 4);
   assert.equal(flat.color, 0x0000ff);
+  assert.equal(flat.roofColor, 0x0000ff);
   assert.equal(flat.shape, 'flat');
   assert.equal(flat.roofHeight, 0);
   assert.equal(flat.wallHeight, 10);
@@ -236,7 +264,7 @@ test('buildSceneData relations type=building : outline ignoré, parts affichées
     ]),
     ways: new Map([
       way('w1', ['1', '2', '3', '4', '1'], { building: 'yes', height: '20' }),
-      way('w2', ['5', '6', '7', '8', '5'], { building: 'yes', 'building:part': 'yes', height: '12', 'building:color': '#00ff00' }),
+      way('w2', ['5', '6', '7', '8', '5'], { building: 'yes', 'building:part': 'yes', height: '12', 'building:color': '#00ff00', 'roof:color': '#0000ff' }),
       way('w3', ['1', '2', '3', '4', '1'], { 'building:part': 'yes' }),
     ]),
     relations: [
@@ -254,9 +282,11 @@ test('buildSceneData relations type=building : outline ignoré, parts affichées
   assert.equal(data.stats.buildings, 2);
   const [part1, part2] = data.buildings;
   assert.equal(part1.color, 0x00ff00);
+  assert.equal(part1.roofColor, 0x0000ff);
   assert.equal(part1.wallHeight, 12);
   assert.equal(part1.roofHeight, 0);
   assert.equal(part1.shape, 'flat');
   assert.equal(part2.color, 0xff0000);
+  assert.equal(part2.roofColor, 0xff0000);
   assert.equal(part2.wallHeight, 9);
 });

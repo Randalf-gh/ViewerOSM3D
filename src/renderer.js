@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { roofTriangles } from './roofs.js';
+import { roofTriangles, extrusionColors } from './roofs.js';
 import { createPoiObject } from './poi-models.js';
 
 export function createViewer(container) {
@@ -99,11 +99,13 @@ export function createViewer(container) {
   function buildingGeometries(buildings) {
     const geometries = [];
     for (const b of buildings) {
-      const color = new THREE.Color(b.color);
+      const wallColor = new THREE.Color(b.color);
+      const roofColorValue = new THREE.Color(b.roofColor ?? b.color);
       const walls = new THREE.ExtrudeGeometry(shapeFromPoints(b.points), { depth: b.wallHeight, bevelEnabled: false });
       walls.rotateX(-Math.PI / 2);
       walls.deleteAttribute('uv');
-      setColor(walls, color);
+      const wallColors = extrusionColors(walls.groups, walls.getAttribute('position').count, wallColor, roofColorValue);
+      walls.setAttribute('color', new THREE.BufferAttribute(wallColors, 3));
       geometries.push(walls);
       const triangles = roofTriangles(b.points, b.wallHeight, b.roofHeight, b.shape);
       if (triangles.length > 0) {
@@ -114,7 +116,7 @@ export function createViewer(container) {
         const roof = new THREE.BufferGeometry();
         roof.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
         roof.computeVertexNormals();
-        setColor(roof, color);
+        setColor(roof, roofColorValue);
         geometries.push(roof);
       }
     }

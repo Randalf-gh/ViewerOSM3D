@@ -5,6 +5,7 @@ import { roadStyle, wayCategory, poiInfo, poiModel } from '../src/catalog.js';
 import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
 import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
+import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 
 test('isClosedWay', () => {
   assert.equal(isClosedWay(['1', '2', '1']), false);
@@ -42,6 +43,67 @@ test('poiModel reconnaît les éléments courants en 3D', () => {
   assert.equal(poiInfo({ natural: 'tree' }).model, 'tree');
   assert.equal(poiInfo({ amenity: 'bench' }).model, 'bench');
   assert.equal(poiInfo({ amenity: 'cafe' }).model, null);
+});
+
+test('navigation pan conserve la vitesse monde', () => {
+  const height = 800;
+  const fov = 50;
+  const worldPerPixel = 2;
+  for (const distance of [100, 1000]) {
+    const speed = panSpeedForDistance(distance, height, fov, worldPerPixel);
+    const targetDistance = distance * Math.tan((fov / 2) * Math.PI / 180);
+    const worldForTenPixels = (2 * 10 * targetDistance / height) * speed;
+    assert.ok(Math.abs(worldForTenPixels - worldPerPixel * 10) < 1e-9);
+  }
+});
+
+test('navigation zoom conserve le pas monde', () => {
+  const step = 10;
+  for (const distance of [100, 1000]) {
+    for (const deltaY of [-100, 100]) {
+      const speed = zoomSpeedForDistance(distance, deltaY, step, 1, 0.5, Infinity);
+      const normalizedDelta = Math.abs(deltaY) / 100;
+      const scale = Math.pow(0.95, speed * normalizedDelta);
+      const ratio = deltaY < 0 ? scale : 1 / scale;
+      const expected = distance + (deltaY < 0 ? -step : step);
+      assert.ok(Math.abs(distance * ratio - expected) < 1e-8);
+    }
+  }
+  const speedAtMinDistance = zoomSpeedForDistance(1, -100, step, 1, 0.5, Infinity);
+  assert.ok(Math.abs(Math.pow(0.95, speedAtMinDistance) - 0.5) < 1e-12);
+});
+
+test('navigation désactive le damping et met à jour les vitesses', () => {
+  const previousWindow = globalThis.window;
+  globalThis.window = { devicePixelRatio: 1 };
+  const listeners = new Map();
+  const domElement = {
+    clientHeight: 800,
+    addEventListener: (name, callback) => listeners.set(name, callback),
+    removeEventListener: (name) => listeners.delete(name),
+  };
+  const controls = { target: {}, enableZoom: true, minDistance: 0, maxDistance: Infinity };
+  let distance = 100;
+  const camera = { fov: 50, position: { distanceTo: () => distance } };
+  const navigation = createConstantSpeedNavigation(controls, camera, domElement, 1000);
+  try {
+    assert.equal(controls.enableDamping, false);
+    assert.equal(controls.minDistance, 0.5);
+    assert.ok(listeners.has('wheel'));
+    const initialPanSpeed = controls.panSpeed;
+    distance = 200;
+    navigation.update();
+    assert.ok(controls.panSpeed < initialPanSpeed);
+    listeners.get('wheel')({ deltaY: -100 });
+    assert.ok(Number.isFinite(controls.zoomSpeed));
+    navigation.setSpan(2000);
+    assert.ok(Number.isFinite(controls.panSpeed));
+  } finally {
+    navigation.dispose();
+    assert.equal(listeners.size, 0);
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
 });
 
 test('parseHeight', () => {
@@ -185,7 +247,7 @@ function sampleOsm() {
   const way = (id, refs, tags = {}) => [id, { refs, tags }];
   return {
     nodes: new Map([
-      node('1', 48.85, 2.35, { amenity: 'cafe', name: 'Café Test' }),
+      node('1', 48.85, 2.35, { amenity: 'cafe', name: 'Café Test', wheelchair: 'yes' }),
       node('2', 48.85, 2.351),
       node('3', 48.851, 2.351),
       node('4', 48.851, 2.35),
@@ -243,6 +305,7 @@ test('buildSceneData catégorise et applique couleur et toit', () => {
   assert.ok(data.pois.some((p) => p.type === 'amenity' && p.name === 'Café Test'));
   assert.ok(data.pois.some((p) => p.type === 'shop'));
   assert.equal(data.pois.find((p) => p.type === 'amenity' && p.name === 'Café Test').model, null);
+  assert.deepEqual(data.pois.find((p) => p.type === 'amenity' && p.name === 'Café Test').tags, { amenity: 'cafe', name: 'Café Test', wheelchair: 'yes' });
   assert.ok(data.pois.some((p) => p.model === 'bench'));
   assert.ok(data.pois.some((p) => p.model === 'tree'));
   assert.ok(data.pois.some((p) => p.model === 'fireHydrant'));

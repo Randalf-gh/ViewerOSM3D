@@ -22,6 +22,12 @@
   button { background: #2c333b; color: #e8eaed; border: 1px solid #4a5560; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
   button:hover { background: #3a434d; }
   #help { font-size: 11px; color: #9aa4af; margin: 10px 0 0; line-height: 1.5; }
+  #poi-popup { position: fixed; z-index: 20; max-width: 320px; pointer-events: none; background: rgba(24, 28, 33, 0.96); border: 1px solid #4a5560; border-radius: 8px; padding: 10px; font-size: 12px; }
+  #poi-popup[hidden] { display: none; }
+  #poi-popup strong { display: block; margin-bottom: 6px; }
+  #poi-popup dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 8px; margin: 0; }
+  #poi-popup dt { color: #9aa4af; font-weight: 600; }
+  #poi-popup dd { margin: 0; word-break: break-word; }
   #error { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #b3261e; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; max-width: 80%; }
 </style>
 </head>
@@ -44,9 +50,10 @@
     <span><i style="background:#e91e63"></i>POI / objets 3D</span>
   </div>
   <button id="fit-view" type="button">Recentrer la vue</button>
-  <p id="help">Rotation : clic-glisser · Zoom : molette · Déplacement : clic-droit-glisser.<br />Les modules JavaScript locaux doivent être servis en HTTP (npx serve) ou via GitHub Pages : l'ouverture directe en file:// est bloquée par les navigateurs.</p>
+  <p id="help">Rotation : clic-glisser · Zoom : molette · Déplacement : clic-droit-glisser · Survol d’un point : tags.<br />Les modules JavaScript locaux doivent être servis en HTTP (npx serve) ou via GitHub Pages : l'ouverture directe en file:// est bloquée par les navigateurs.</p>
 </div>
 <div id="error" hidden></div>
+<div id="poi-popup" role="tooltip" hidden></div>
 <script type="importmap">
 {
   "imports": {

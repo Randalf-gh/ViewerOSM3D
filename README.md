@@ -17,6 +17,8 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Routes et rails avec largeur et couleur selon leur classe
 - Zones d'eau, espaces verts et autres zones
 - Points d'intérêt (amenity, shop, tourism, leisure, historic...) ; les bancs, arbres, bornes d’incendie, poubelles, lampadaires et bollards sont représentés par des objets 3D low-poly
+- Survol des points colorés : popup avec tous les tags de l’objet
+- Navigation : zoom et déplacement à vitesse monde constante, sans inertie
 - Relations `multipolygon` (assemblage des contours extérieurs)
 - Relations `type=building` : les ways de rôle `outline` sont ignorés, les ways de rôle `part` sont affichés comme bâtiments (hauteur, couleur, toit...) avec héritage des tags de la relation, surchargeables par ceux de la partie
 
@@ -42,6 +44,8 @@ Ou publiez le dépôt via GitHub Pages. Une connexion Internet est nécessaire p
 - `src/scene-data.js` : projection et préparation des données de la scène
 - `src/renderer.js` : rendu Three.js
 - `src/poi-models.js` : modèles 3D low-poly des POI courants
+- `src/poi-popup.js` : popup d’information au survol des points
+- `src/navigation.js` : zoom et déplacement à vitesse constante
 - `tests/logic.test.mjs` : tests unitaires de la logique
 
 ## Tests

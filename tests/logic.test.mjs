@@ -6,6 +6,7 @@ import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeigh
 import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
+import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 
 test('isClosedWay', () => {
   assert.equal(isClosedWay(['1', '2', '1']), false);
@@ -43,6 +44,21 @@ test('poiModel reconnaît les éléments courants en 3D', () => {
   assert.equal(poiInfo({ natural: 'tree' }).model, 'tree');
   assert.equal(poiInfo({ amenity: 'bench' }).model, 'bench');
   assert.equal(poiInfo({ amenity: 'cafe' }).model, null);
+});
+
+test('arbres : leaf_cycle et hauteur', () => {
+  assert.equal(isEvergreenTree({ leaf_cycle: 'evergreen' }), true);
+  assert.equal(isEvergreenTree({ leaf_cycle: ' Evergreen ' }), true);
+  assert.equal(isEvergreenTree({ leaf_cycle: 'deciduous' }), false);
+  assert.equal(isEvergreenTree({ leaf_cycle: 'mixed' }), false);
+  assert.equal(isEvergreenTree({}), false);
+  assert.equal(treeHeight({ height: '12' }), 12);
+  assert.equal(treeHeight({ height: '12 m' }), 12);
+  assert.equal(treeHeight({ est_height: '8.5' }), 8.5);
+  assert.equal(treeHeight({ height: '12', est_height: '8' }), 12);
+  assert.equal(treeHeight({ height: 'invalid', est_height: '8' }), 8);
+  assert.equal(treeHeight({}), DEFAULT_TREE_HEIGHT);
+  assert.equal(treeHeight({ height: '0' }), DEFAULT_TREE_HEIGHT);
 });
 
 test('navigation pan conserve la vitesse monde', () => {

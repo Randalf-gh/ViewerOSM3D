@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isEvergreenTree, treeHeight } from './trees.js';
 
 const materials = {
   trunk: new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 1 }),
@@ -18,10 +19,25 @@ function addMesh(group, geometry, material, x = 0, y = 0, z = 0, rotationZ = 0) 
   return mesh;
 }
 
-function createTree() {
+function createTree(poi = {}) {
   const group = new THREE.Group();
+  const tags = poi.tags || {};
   addMesh(group, new THREE.CylinderGeometry(0.22, 0.35, 3, 8), materials.trunk, 0, 1.5, 0);
-  addMesh(group, new THREE.ConeGeometry(2, 4, 8), materials.leaves, 0, 4.5, 0);
+  if (isEvergreenTree(tags)) {
+    addMesh(group, new THREE.ConeGeometry(2, 4, 8), materials.leaves, 0, 4.5, 0);
+  } else {
+    const crown = addMesh(group, new THREE.SphereGeometry(2, 12, 8), materials.leaves, 0, 4, 0);
+    crown.scale.y = 1.25;
+    addMesh(group, new THREE.SphereGeometry(1.3, 10, 6), materials.leaves, -1.1, 3.8, 0.2);
+    addMesh(group, new THREE.SphereGeometry(1.2, 10, 6), materials.leaves, 1.1, 4.1, -0.2);
+  }
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const currentHeight = box.max.y - box.min.y;
+  if (currentHeight > 0) {
+    group.scale.setScalar(treeHeight(tags) / currentHeight);
+    group.updateMatrixWorld(true);
+  }
   return group;
 }
 
@@ -80,10 +96,10 @@ const factories = {
   bollard: createBollard,
 };
 
-export function createPoiObject(poi) {
+export function createPoiObject(poi = {}) {
   const factory = factories[poi.model];
   if (!factory) return null;
-  const group = factory();
+  const group = factory(poi);
   group.name = poi.model;
   return group;
 }

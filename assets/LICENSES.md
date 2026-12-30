@@ -10,7 +10,7 @@ Les assets de ce dossier sont publiés par [Poly Haven](https://polyhaven.com/) 
 - `forest_leaves_02` — Forest Leaves 02, Rob Tuytel. Source : https://polyhaven.com/a/forest_leaves_02
 - `asphalt_02` — Asphalt 02, Rob Tuytel. Source : https://polyhaven.com/a/asphalt_02
 
-Chaque dossier contient les maps diffuse, normale OpenGL (`nor_gl`) et roughness en JPG 1k.
+Chaque dossier contient les maps diffuse, normale OpenGL (`nor_gl`) et roughness en JPG 1k. Pour `brick_wall_001` et `roof_tiles_14`, une dérivée en niveaux de gris de la map diffuse (`*_gray_1k.jpg`) est également fournie afin de préserver les couleurs `building:color` et `roof:color` des objets OSM.
 
 ## Environnement
 

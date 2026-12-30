@@ -16,9 +16,10 @@ async function loadTexture(loader, path, color = false) {
   }
 }
 
-async function loadTextureSet(loader, id, diffuse) {
+async function loadTextureSet(loader, id, diffuse, grayscale = false) {
+  const colorMap = grayscale ? `${id}_gray_1k.jpg` : `${id}_${diffuse}_1k.jpg`;
   const [map, normalMap, roughnessMap] = await Promise.all([
-    loadTexture(loader, `textures/${id}/${id}_${diffuse}_1k.jpg`, true),
+    loadTexture(loader, `textures/${id}/${colorMap}`, true),
     loadTexture(loader, `textures/${id}/${id}_nor_gl_1k.jpg`),
     loadTexture(loader, `textures/${id}/${id}_rough_1k.jpg`),
   ]);
@@ -47,8 +48,8 @@ async function loadBench() {
 export async function loadAssets() {
   const loader = new THREE.TextureLoader();
   const [facade, roof, grass, leaves, asphalt, hdr, bench] = await Promise.all([
-    loadTextureSet(loader, 'brick_wall_001', 'diffuse'),
-    loadTextureSet(loader, 'roof_tiles_14', 'diff'),
+    loadTextureSet(loader, 'brick_wall_001', 'diffuse', true),
+    loadTextureSet(loader, 'roof_tiles_14', 'diff', true),
     loadTextureSet(loader, 'grass_ground', 'diff'),
     loadTextureSet(loader, 'forest_leaves_02', 'diffuse'),
     loadTextureSet(loader, 'asphalt_02', 'diff'),

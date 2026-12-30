@@ -7,11 +7,11 @@ import { createPoiObject } from './poi-models.js';
 import { createConstantSpeedNavigation } from './navigation.js';
 import { createPoiPopup } from './poi-popup.js';
 import { createPedestrianController, isEditableTarget, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED } from './pedestrian.js';
-import { createProceduralMaterial } from './materials.js';
+import { createSurfaceMaterial } from './materials.js';
 import { fenceGeometries, hedgeGeometries } from './barrier-geometries.js';
 import { splitExtrusion } from './extrusion.js';
 
-export function createViewer(container) {
+export function createViewer(container, assets = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -60,10 +60,15 @@ export function createViewer(container) {
   const sunDirection = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(55), THREE.MathUtils.degToRad(135));
   skyUniforms.sunPosition.value.copy(sunDirection);
   scene.add(sky);
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  const environmentTarget = pmremGenerator.fromScene(scene, 0, 0.1, 1000000);
-  scene.environment = environmentTarget.texture;
-  pmremGenerator.dispose();
+  if (assets.hdr) {
+    assets.hdr.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = assets.hdr;
+  } else {
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const environmentTarget = pmremGenerator.fromScene(scene, 0, 0.1, 1000000);
+    scene.environment = environmentTarget.texture;
+    pmremGenerator.dispose();
+  }
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 0.65));
   const sun = new THREE.DirectionalLight(0xfff2df, 2.2);
@@ -81,15 +86,16 @@ export function createViewer(container) {
   scene.add(sun);
   scene.add(sun.target);
 
+  const textures = assets.textures || {};
   const materials = {
-    other: createProceduralMaterial(renderer, 'default', { color: 0x616b76, roughness: 0.95, side: THREE.DoubleSide }),
-    green: createProceduralMaterial(renderer, 'grass', { color: 0x43a047, roughness: 0.95, side: THREE.DoubleSide }),
-    water: createProceduralMaterial(renderer, 'water', { color: 0x1e88e5, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
-    road: createProceduralMaterial(renderer, 'asphalt', { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
-    fence: createProceduralMaterial(renderer, 'default', { vertexColors: true, roughness: 0.8, metalness: 0.15 }),
-    hedge: createProceduralMaterial(renderer, 'grass', { vertexColors: true, roughness: 0.95 }),
-    building: createProceduralMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
-    roof: createProceduralMaterial(renderer, 'roof', { vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }),
+    other: createSurfaceMaterial(renderer, 'default', { color: 0x616b76, roughness: 0.95, side: THREE.DoubleSide }, textures.grass),
+    green: createSurfaceMaterial(renderer, 'grass', { color: 0x43a047, roughness: 0.95, side: THREE.DoubleSide }, textures.grass),
+    water: createSurfaceMaterial(renderer, 'water', { color: 0x1e88e5, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    road: createSurfaceMaterial(renderer, 'asphalt', { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }, textures.asphalt),
+    fence: createSurfaceMaterial(renderer, 'default', { vertexColors: true, roughness: 0.8, metalness: 0.15 }),
+    hedge: createSurfaceMaterial(renderer, 'grass', { vertexColors: true, roughness: 0.95 }, textures.leaves),
+    building: createSurfaceMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }, textures.facade),
+    roof: createSurfaceMaterial(renderer, 'roof', { vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }, textures.roof),
   };
 
   let content = new THREE.Group();
@@ -333,7 +339,7 @@ export function createViewer(container) {
     const pointPois = [];
     const modelObjects = [];
     for (const poi of data.pois) {
-      const object = poi.model ? createPoiObject(poi) : null;
+      const object = poi.model ? createPoiObject(poi, assets) : null;
       if (object) {
         object.position.set(poi.x, 0, poi.z);
         object.userData.poi = poi;

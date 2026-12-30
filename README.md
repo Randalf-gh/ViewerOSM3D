@@ -23,7 +23,8 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Arbres : sapin conique pour `leaf_cycle=evergreen`, feuillu à couronne arrondie sinon ; hauteur via `height` ou `est_height`
 - Survol ou clic sur un POI (point coloré ou objet 3D) : popup avec tous les tags de l’objet
 - Navigation : zoom et déplacement à vitesse monde constante, sans inertie
-- Rendu PBR procédural : textures de détail pour l’asphalte, l’herbe, les façades, les toits et l’eau, ciel dynamique, environnement et ombres douces
+- Rendu PBR : textures procédurales et assets open source Poly Haven pour l’asphalte, l’herbe, les feuilles, les façades et les toits, HDRI, ciel dynamique, environnement et ombres douces
+- Banc 3D glTF open source avec repli sur le modèle procédural
 - Mode piéton (`V`) : vue première personne à 1,8 m, déplacement ASWD/ZQSD contraint aux rues, vitesse réglable de 1 à 50 m/s (10 m/s par défaut), souris pour le regard et molette pour le zoom
 - Relations `multipolygon` (assemblage des contours extérieurs)
 - Relations `type=building` : les ways de rôle `outline` sont ignorés, les ways de rôle `part` sont affichés comme bâtiments (hauteur, couleur, toit...) avec héritage des tags de la relation, surchargeables par ceux de la partie
@@ -39,10 +40,16 @@ npx serve .
 
 Ou publiez le dépôt via GitHub Pages. Une connexion Internet est nécessaire pour charger Three.js depuis le CDN.
 
+## Assets open source
+
+Les textures PBR, le HDRI et le modèle du banc sont stockés localement dans `assets/` et sont sous licence CC0 Poly Haven. Les sources et auteurs sont listés dans `assets/LICENSES.md`. Si un asset ne peut pas être chargé, le rendu procédural correspondant est utilisé en repli.
+
 ## Structure
 
 - `index.html` : page, styles et importmap
 - `src/main.js` : interface utilisateur et chargement des fichiers
+- `src/assets.js` : chargement local des textures, du HDRI et du modèle glTF
+- `assets/` : assets CC0 et leurs licences
 - `src/parser.js` : parsing XML `.osm`
 - `src/catalog.js` : catégorisation des tags (routes, zones, POI)
 - `src/barriers.js` : paramètres des clôtures et haies

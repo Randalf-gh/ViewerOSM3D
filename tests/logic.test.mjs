@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isClosedWay } from '../src/parser.js';
-import { roadStyle, wayCategory, poiInfo, poiModel } from '../src/catalog.js';
+import { roadStyle, wayCategory, poiInfo, poiModel, poiColour } from '../src/catalog.js';
 import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
 import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
@@ -36,6 +36,7 @@ test('roadStyle et poiInfo', () => {
 test('poiModel reconnaît les éléments courants en 3D', () => {
   assert.equal(poiModel({ natural: 'tree' }).model, 'tree');
   assert.equal(poiModel({ amenity: 'bench' }).model, 'bench');
+  assert.equal(poiModel({ amenity: 'post_box' }).model, 'postBox');
   assert.equal(poiModel({ emergency: 'fire_hydrant' }).model, 'fireHydrant');
   assert.equal(poiModel({ amenity: 'waste_basket' }).model, 'wasteBasket');
   assert.equal(poiModel({ highway: 'street_lamp' }).model, 'streetLamp');
@@ -43,7 +44,15 @@ test('poiModel reconnaît les éléments courants en 3D', () => {
   assert.equal(poiModel({ amenity: 'cafe' }), null);
   assert.equal(poiInfo({ natural: 'tree' }).model, 'tree');
   assert.equal(poiInfo({ amenity: 'bench' }).model, 'bench');
+  assert.equal(poiInfo({ amenity: 'post_box', colour: 'blue' }).model, 'postBox');
   assert.equal(poiInfo({ amenity: 'cafe' }).model, null);
+});
+
+test('poiColour lit colour et color', () => {
+  assert.equal(poiColour({ colour: 'blue' }), 0x0000ff);
+  assert.equal(poiColour({ color: '#ff0000' }), 0xff0000);
+  assert.equal(poiColour({ colour: 'invalid', color: 'red' }), 0xff0000);
+  assert.equal(poiColour({}), null);
 });
 
 test('arbres : leaf_cycle et hauteur', () => {

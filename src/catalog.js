@@ -1,3 +1,5 @@
+import { parseColor } from './buildings.js';
+
 const ROAD_STYLES = {
   motorway: { color: 0xd84315, width: 14 },
   trunk: { color: 0xe64a19, width: 12 },
@@ -39,6 +41,7 @@ export function wayCategory(tags) {
 const POI_MODEL_DEFINITIONS = [
   { model: 'tree', key: 'natural', value: 'tree', color: 0x2e7d32 },
   { model: 'bench', key: 'amenity', value: 'bench', color: 0x8d6e63 },
+  { model: 'postBox', key: 'amenity', value: 'post_box', color: 0x1565c0 },
   { model: 'fireHydrant', key: 'emergency', value: 'fire_hydrant', color: 0xd32f2f },
   { model: 'wasteBasket', key: 'amenity', value: 'waste_basket', color: 0x546e7a },
   { model: 'streetLamp', key: 'highway', value: 'street_lamp', color: 0xffd54f },
@@ -47,6 +50,14 @@ const POI_MODEL_DEFINITIONS = [
 
 export function poiModel(tags) {
   return POI_MODEL_DEFINITIONS.find((definition) => tags[definition.key] === definition.value) || null;
+}
+
+export function poiColour(tags = {}) {
+  for (const key of ['colour', 'color']) {
+    const colour = parseColor(tags[key], null);
+    if (colour !== null) return colour;
+  }
+  return null;
 }
 
 const POI_GROUPS = [

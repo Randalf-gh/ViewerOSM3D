@@ -9,6 +9,7 @@ import { createPoiPopup } from './poi-popup.js';
 import { createPedestrianController, isEditableTarget, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED } from './pedestrian.js';
 import { createProceduralMaterial } from './materials.js';
 import { fenceGeometries, hedgeGeometries } from './barrier-geometries.js';
+import { splitExtrusion } from './extrusion.js';
 
 export function createViewer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -239,7 +240,9 @@ export function createViewer(container) {
       wallGeometry.rotateX(-Math.PI / 2);
       const wallColors = extrusionColors(wallGeometry.groups, wallGeometry.getAttribute('position').count, wallColor, roofColorValue);
       wallGeometry.setAttribute('color', new THREE.BufferAttribute(wallColors, 3));
-      wallGeometries.push(wallGeometry);
+      const parts = splitExtrusion(wallGeometry);
+      wallGeometries.push(...parts.walls);
+      roofGeometries.push(...parts.roofs);
       const triangles = roofTriangles(b.points, b.wallHeight, b.roofHeight, b.shape);
       if (triangles.length > 0) {
         const positions = [];
@@ -257,9 +260,9 @@ export function createViewer(container) {
     return { walls: wallGeometries, roofs: roofGeometries };
   }
 
-  function addMerged(geometries, material, castShadow = true, useGroups = false) {
+  function addMerged(geometries, material, castShadow = true) {
     if (geometries.length === 0) return;
-    const merged = mergeGeometries(geometries, useGroups);
+    const merged = mergeGeometries(geometries);
     geometries.forEach((g) => g.dispose());
     if (merged) {
       const mesh = new THREE.Mesh(merged, material);
@@ -325,7 +328,7 @@ export function createViewer(container) {
     addMerged(fenceGeometries(data.fences), materials.fence);
     addMerged(hedgeGeometries(data.hedges), materials.hedge);
     const buildingParts = buildingGeometries(data.buildings);
-    addMerged(buildingParts.walls, [materials.roof, materials.building], true, true);
+    addMerged(buildingParts.walls, materials.building);
     addMerged(buildingParts.roofs, materials.roof);
     const pointPois = [];
     const modelObjects = [];

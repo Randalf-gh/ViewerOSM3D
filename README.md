@@ -49,6 +49,7 @@ Ou publiez le dépôt via GitHub Pages. Une connexion Internet est nécessaire p
 - `src/barrier-geometries.js` : géométries 3D des clôtures et haies
 - `src/buildings.js` : hauteur, couleur et forme des toits
 - `src/roofs.js` : géométrie des toits (triangles)
+- `src/extrusion.js` : séparation des caps et des côtés des bâtiments extrudés
 - `src/scene-data.js` : projection et préparation des données de la scène
 - `src/renderer.js` : rendu Three.js, ciel, lumières et ombres
 - `src/materials.js` : factory de matériaux PBR procéduraux

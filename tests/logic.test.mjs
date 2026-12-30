@@ -7,6 +7,7 @@ import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
+import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
 import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
 
 test('isClosedWay', () => {
@@ -259,6 +260,15 @@ test('piéton : contrôleur, marche, regard et sortie', () => {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;
   }
+});
+
+test('textures procédurales : aléa reproductible et normale plane', () => {
+  const first = createRandom(42);
+  const second = createRandom(42);
+  assert.equal(first(), second());
+  assert.equal(first(), second());
+  const normal = normalFromHeight(new Float32Array(4).fill(0.5), 2, 2);
+  assert.deepEqual([...normal.slice(0, 4)], [128, 128, 255, 255]);
 });
 
 test('parseHeight', () => {

@@ -5,6 +5,7 @@ import { roadStyle, wayCategory, poiInfo, poiModel, poiColour } from '../src/cat
 import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
 import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
+import { fenceSpec, hedgeSpec } from '../src/barriers.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
@@ -16,6 +17,9 @@ test('isClosedWay', () => {
 });
 
 test('wayCategory', () => {
+  assert.equal(wayCategory({ barrier: 'fence' }), 'fence');
+  assert.equal(wayCategory({ barrier: 'hedge' }), 'hedge');
+  assert.equal(wayCategory({ barrier: 'wall' }), null);
   assert.equal(wayCategory({ building: 'yes' }), 'building');
   assert.equal(wayCategory({ building: 'no', landuse: 'grass' }), 'green');
   assert.equal(wayCategory({ natural: 'water' }), 'water');
@@ -33,6 +37,18 @@ test('roadStyle et poiInfo', () => {
   assert.equal(poiInfo({ shop: 'bakery', name: 'Boulangerie' }).name, 'Boulangerie');
   assert.equal(poiInfo({}), null);
   assert.equal(poiInfo({ building: 'yes' }), null);
+});
+
+test('barrières : types, matériaux, hauteur et largeur', () => {
+  assert.equal(fenceSpec({ fence_type: 'chain_link', height: '1', material: 'metal' }).type, 'chain_link');
+  assert.equal(fenceSpec({ fence_type: 'chain_link', material: 'metal' }).color, 0x78909c);
+  assert.equal(fenceSpec({ fence_type: 'panel', material: 'wood' }).color, 0x8d6e63);
+  assert.equal(fenceSpec({ fence_type: 'concrete' }).color, 0xb0bec5);
+  assert.equal(fenceSpec({ fence_type: 'inconnu' }).type, 'inconnu');
+  assert.equal(fenceSpec({ height: '1' }).height, 1);
+  assert.equal(hedgeSpec({ height: '2', width: '1.2', colour: '#00ff00' }).height, 2);
+  assert.equal(hedgeSpec({ height: '2', width: '1.2', colour: '#00ff00' }).width, 1.2);
+  assert.equal(hedgeSpec({ colour: '#00ff00' }).color, 0x00ff00);
 });
 
 test('poiModel reconnaît les éléments courants en 3D', () => {
@@ -438,6 +454,10 @@ function sampleOsm() {
       way('106', ['5', '6', '7']),
       way('107', ['7', '8', '5']),
       way('108', ['1', '4', '3', '2', '1'], { building: 'yes', 'building:colour': 'blue', height: '10', 'roof:shape': 'flat' }),
+      way('109', ['1', '2'], { barrier: 'fence', fence_type: 'chain_link', height: '1' }),
+      way('110', ['2', '3'], { barrier: 'fence', fence_type: 'panel', material: 'wood' }),
+      way('111', ['3', '4'], { barrier: 'hedge', height: '2' }),
+      way('112', ['4', '5', '6', '4'], { barrier: 'hedge' }),
     ]),
     relations: [
       {
@@ -453,7 +473,7 @@ function sampleOsm() {
 
 test('buildSceneData catégorise et applique couleur et toit', () => {
   const data = buildSceneData(sampleOsm());
-  assert.deepEqual(data.stats, { buildings: 2, roads: 2, water: 2, green: 1, other: 1, pois: 5 });
+  assert.deepEqual(data.stats, { buildings: 2, roads: 2, water: 2, green: 1, other: 1, fences: 2, hedges: 2, pois: 5 });
   const [gable, flat] = data.buildings;
   assert.equal(gable.color, 0xff0000);
   assert.equal(gable.roofColor, 0xffff00);
@@ -467,6 +487,13 @@ test('buildSceneData catégorise et applique couleur et toit', () => {
   assert.equal(flat.roofHeight, 0);
   assert.equal(flat.wallHeight, 10);
   assert.equal(data.roads[0].style.width, 11);
+  assert.equal(data.fences.length, 2);
+  assert.equal(data.fences[0].type, 'chain_link');
+  assert.equal(data.fences[0].height, 1);
+  assert.equal(data.fences[1].color, 0x8d6e63);
+  assert.equal(data.hedges.length, 2);
+  assert.equal(data.hedges[0].height, 2);
+  assert.equal(data.hedges[1].width, 0.8);
   assert.ok(data.pois.some((p) => p.type === 'amenity' && p.name === 'Café Test'));
   assert.ok(data.pois.some((p) => p.type === 'shop'));
   assert.equal(data.pois.find((p) => p.type === 'amenity' && p.name === 'Café Test').model, null);

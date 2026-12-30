@@ -27,6 +27,8 @@ export function roadStyle(highway) {
 }
 
 export function wayCategory(tags) {
+  if (tags.barrier === 'fence') return 'fence';
+  if (tags.barrier === 'hedge') return 'hedge';
   if (tags.building && tags.building !== 'no') return 'building';
   if (tags.natural === 'water' || tags.waterway === 'riverbank' || tags.landuse === 'reservoir' || tags.leisure === 'swimming_pool') return 'water';
   const greenLanduse = ['grass', 'forest', 'meadow', 'recreation_ground', 'village_green', 'cemetery', 'orchard', 'vineyard', 'allotments'];

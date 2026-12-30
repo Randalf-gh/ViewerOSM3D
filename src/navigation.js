@@ -24,6 +24,7 @@ export function zoomSpeedForDistance(distance, deltaY, zoomStep, pixelRatio = 1,
 
 export function createConstantSpeedNavigation(controls, camera, domElement, initialSpan = 100) {
   let span = Math.max(initialSpan, 0.001);
+  let enabled = true;
   controls.enableDamping = false;
   controls.minDistance = 0.5;
 
@@ -39,7 +40,7 @@ export function createConstantSpeedNavigation(controls, camera, domElement, init
   }
 
   function onWheel(event) {
-    if (!controls.enableZoom || event.deltaY === 0) return;
+    if (!enabled || !controls.enableZoom || event.deltaY === 0) return;
     controls.zoomSpeed = zoomSpeedForDistance(
       camera.position.distanceTo(controls.target),
       event.deltaY,
@@ -51,7 +52,7 @@ export function createConstantSpeedNavigation(controls, camera, domElement, init
   }
 
   function onPointerActivity() {
-    updatePanSpeed();
+    if (enabled) updatePanSpeed();
   }
 
   domElement.addEventListener('wheel', onWheel, { capture: true, passive: true });
@@ -64,7 +65,13 @@ export function createConstantSpeedNavigation(controls, camera, domElement, init
       span = Math.max(value, 0.001);
       updatePanSpeed();
     },
-    update: updatePanSpeed,
+    setEnabled(value) {
+      enabled = value;
+      if (enabled) updatePanSpeed();
+    },
+    update() {
+      if (enabled) updatePanSpeed();
+    },
     dispose() {
       domElement.removeEventListener('wheel', onWheel, true);
       domElement.removeEventListener('pointermove', onPointerActivity, true);

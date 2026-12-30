@@ -21,6 +21,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Arbres : sapin conique pour `leaf_cycle=evergreen`, feuillu à couronne arrondie sinon ; hauteur via `height` ou `est_height`
 - Survol ou clic sur un POI (point coloré ou objet 3D) : popup avec tous les tags de l’objet
 - Navigation : zoom et déplacement à vitesse monde constante, sans inertie
+- Mode piéton (`V`) : vue première personne à 1,8 m, déplacement ASWD/ZQSD contraint aux rues, souris pour le regard et molette pour le zoom
 - Relations `multipolygon` (assemblage des contours extérieurs)
 - Relations `type=building` : les ways de rôle `outline` sont ignorés, les ways de rôle `part` sont affichés comme bâtiments (hauteur, couleur, toit...) avec héritage des tags de la relation, surchargeables par ceux de la partie
 
@@ -49,6 +50,7 @@ Ou publiez le dépôt via GitHub Pages. Une connexion Internet est nécessaire p
 - `src/trees.js` : forme et hauteur des arbres
 - `src/poi-popup.js` : popup d’information des POI
 - `src/navigation.js` : zoom et déplacement à vitesse constante
+- `src/pedestrian.js` : mode piéton première personne
 - `tests/logic.test.mjs` : tests unitaires de la logique
 
 ## Tests

@@ -1,11 +1,13 @@
 import { parseOSM } from './parser.js';
 import { buildSceneData } from './scene-data.js';
 import { createViewer } from './renderer.js';
+import { loadAssets } from './assets.js';
 
 const statsEl = document.getElementById('stats');
 const errorEl = document.getElementById('error');
 const fileInput = document.getElementById('file-input');
-const viewer = createViewer(document.getElementById('canvas-container'));
+const assets = await loadAssets().catch(() => ({}));
+const viewer = createViewer(document.getElementById('canvas-container'), assets);
 
 async function loadFile(file) {
   errorEl.hidden = true;

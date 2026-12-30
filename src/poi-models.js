@@ -32,6 +32,34 @@ function materialsWithColour(poi, keys) {
   return result;
 }
 
+const assetMaterials = new Map();
+
+function materialsWithAssets(poi, keys, assets) {
+  const result = materialsWithColour(poi, keys);
+  const maps = assets.textures?.leaves;
+  if (!maps || !keys.includes('leaves')) return result;
+  const textured = { ...result };
+  for (const key of keys) {
+    const base = result[key];
+    const cacheKey = `${base.uuid}:${maps.map?.uuid || 'none'}`;
+    if (!assetMaterials.has(cacheKey)) {
+      const material = base.clone();
+      for (const [property, source] of [['map', maps.map], ['normalMap', maps.normalMap], ['roughnessMap', maps.roughnessMap]]) {
+        if (!source) continue;
+        const texture = source.clone();
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.needsUpdate = true;
+        material[property] = texture;
+      }
+      material.needsUpdate = true;
+      assetMaterials.set(cacheKey, material);
+    }
+    textured[key] = assetMaterials.get(cacheKey);
+  }
+  return textured;
+}
+
 function addMesh(group, geometry, material, x = 0, y = 0, z = 0, rotationZ = 0) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(x, y, z);
@@ -40,10 +68,10 @@ function addMesh(group, geometry, material, x = 0, y = 0, z = 0, rotationZ = 0) 
   return mesh;
 }
 
-function createTree(poi = {}) {
+function createTree(poi = {}, assets = {}) {
   const group = new THREE.Group();
   const tags = poi.tags || {};
-  const mats = materialsWithColour(poi, ['leaves']);
+  const mats = materialsWithAssets(poi, ['leaves'], assets);
   addMesh(group, new THREE.CylinderGeometry(0.22, 0.35, 3, 8), mats.trunk, 0, 1.5, 0);
   if (isEvergreenTree(tags)) {
     addMesh(group, new THREE.ConeGeometry(2, 4, 8), mats.leaves, 0, 4.5, 0);
@@ -60,6 +88,33 @@ function createTree(poi = {}) {
     group.scale.setScalar(treeHeight(tags) / currentHeight);
     group.updateMatrixWorld(true);
   }
+  return group;
+}
+
+function createAssetBench(poi, source) {
+  const group = new THREE.Group();
+  const model = source.clone(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  if (size.x > 0) model.scale.multiplyScalar(2 / size.x);
+  box.setFromObject(model);
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.x -= center.x;
+  model.position.z -= center.z;
+  model.position.y -= box.min.y;
+  const colour = poiColour(poi.tags || {});
+  if (colour !== null) {
+    model.traverse((child) => {
+      if (!child.isMesh) return;
+      const colored = (material) => {
+        const clone = material.clone();
+        clone.color.set(colour);
+        return clone;
+      };
+      child.material = Array.isArray(child.material) ? child.material.map(colored) : colored(child.material);
+    });
+  }
+  group.add(model);
   return group;
 }
 
@@ -136,10 +191,15 @@ const factories = {
   postBox: createPostBox,
 };
 
-export function createPoiObject(poi = {}) {
+export function createPoiObject(poi = {}, assets = {}) {
+  if (poi.model === 'bench' && assets.models?.bench) {
+    const group = createAssetBench(poi, assets.models.bench);
+    group.name = poi.model;
+    return group;
+  }
   const factory = factories[poi.model];
   if (!factory) return null;
-  const group = factory(poi);
+  const group = factory(poi, assets);
   group.name = poi.model;
   return group;
 }

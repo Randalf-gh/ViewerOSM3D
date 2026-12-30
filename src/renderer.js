@@ -1,20 +1,27 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { roofTriangles, extrusionColors } from './roofs.js';
 import { createPoiObject } from './poi-models.js';
 import { createConstantSpeedNavigation } from './navigation.js';
 import { createPoiPopup } from './poi-popup.js';
 import { createPedestrianController, isEditableTarget, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED } from './pedestrian.js';
+import { createProceduralMaterial } from './materials.js';
 
 export function createViewer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
   renderer.setPixelRatio(window.devicePixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x14181d);
+  scene.background = new THREE.Color(0xb8c5d0);
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 2000000);
   camera.position.set(300, 400, 300);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -41,10 +48,45 @@ export function createViewer(container) {
     updateSpeed();
   }
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-  sun.position.set(500, 1000, 300);
+  const sky = new Sky();
+  sky.scale.setScalar(450000);
+  const skyUniforms = sky.material.uniforms;
+  skyUniforms.turbidity.value = 6;
+  skyUniforms.rayleigh.value = 2;
+  skyUniforms.mieCoefficient.value = 0.005;
+  skyUniforms.mieDirectionalG.value = 0.8;
+  const sunDirection = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(55), THREE.MathUtils.degToRad(135));
+  skyUniforms.sunPosition.value.copy(sunDirection);
+  scene.add(sky);
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const environmentTarget = pmremGenerator.fromScene(scene, 0, 0.1, 1000000);
+  scene.environment = environmentTarget.texture;
+  pmremGenerator.dispose();
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 0.65));
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.2);
+  sun.position.copy(sunDirection).multiplyScalar(1000);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -500;
+  sun.shadow.camera.right = 500;
+  sun.shadow.camera.top = 500;
+  sun.shadow.camera.bottom = -500;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 5000;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.05;
   scene.add(sun);
+  scene.add(sun.target);
+
+  const materials = {
+    other: createProceduralMaterial(renderer, 'default', { color: 0x616b76, roughness: 0.95, side: THREE.DoubleSide }),
+    green: createProceduralMaterial(renderer, 'grass', { color: 0x43a047, roughness: 0.95, side: THREE.DoubleSide }),
+    water: createProceduralMaterial(renderer, 'water', { color: 0x1e88e5, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    road: createProceduralMaterial(renderer, 'asphalt', { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
+    building: createProceduralMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
+    roof: createProceduralMaterial(renderer, 'roof', { vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }),
+  };
 
   let content = new THREE.Group();
   scene.add(content);
@@ -121,6 +163,16 @@ export function createViewer(container) {
     return shape;
   }
 
+  function setPlanarUv(geometry) {
+    const positions = geometry.getAttribute('position');
+    const uv = new Float32Array(positions.count * 2);
+    for (let i = 0; i < positions.count; i++) {
+      uv[i * 2] = positions.getX(i);
+      uv[i * 2 + 1] = positions.getZ(i);
+    }
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+
   function flatGeometry(points, y) {
     const geo = new THREE.ShapeGeometry(shapeFromPoints(points));
     geo.rotateX(-Math.PI / 2);
@@ -158,6 +210,8 @@ export function createViewer(container) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    setPlanarUv(geo);
     return geo;
   }
 
@@ -173,16 +227,16 @@ export function createViewer(container) {
   }
 
   function buildingGeometries(buildings) {
-    const geometries = [];
+    const wallGeometries = [];
+    const roofGeometries = [];
     for (const b of buildings) {
       const wallColor = new THREE.Color(b.color);
       const roofColorValue = new THREE.Color(b.roofColor ?? b.color);
-      const walls = new THREE.ExtrudeGeometry(shapeFromPoints(b.points), { depth: b.wallHeight, bevelEnabled: false });
-      walls.rotateX(-Math.PI / 2);
-      walls.deleteAttribute('uv');
-      const wallColors = extrusionColors(walls.groups, walls.getAttribute('position').count, wallColor, roofColorValue);
-      walls.setAttribute('color', new THREE.BufferAttribute(wallColors, 3));
-      geometries.push(walls);
+      const wallGeometry = new THREE.ExtrudeGeometry(shapeFromPoints(b.points), { depth: b.wallHeight, bevelEnabled: false });
+      wallGeometry.rotateX(-Math.PI / 2);
+      const wallColors = extrusionColors(wallGeometry.groups, wallGeometry.getAttribute('position').count, wallColor, roofColorValue);
+      wallGeometry.setAttribute('color', new THREE.BufferAttribute(wallColors, 3));
+      wallGeometries.push(wallGeometry);
       const triangles = roofTriangles(b.points, b.wallHeight, b.roofHeight, b.shape);
       if (triangles.length > 0) {
         const positions = [];
@@ -193,17 +247,23 @@ export function createViewer(container) {
         roof.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
         roof.computeVertexNormals();
         setColor(roof, roofColorValue);
-        geometries.push(roof);
+        setPlanarUv(roof);
+        roofGeometries.push(roof);
       }
     }
-    return geometries;
+    return { walls: wallGeometries, roofs: roofGeometries };
   }
 
-  function addMerged(geometries, material) {
+  function addMerged(geometries, material, castShadow = true, useGroups = false) {
     if (geometries.length === 0) return;
-    const merged = mergeGeometries(geometries);
+    const merged = mergeGeometries(geometries, useGroups);
     geometries.forEach((g) => g.dispose());
-    if (merged) content.add(new THREE.Mesh(merged, material));
+    if (merged) {
+      const mesh = new THREE.Mesh(merged, material);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      content.add(mesh);
+    }
   }
 
   function poiTexture() {
@@ -234,6 +294,16 @@ export function createViewer(container) {
     camera.far = Math.max(5000, dist * 20);
     camera.updateProjectionMatrix();
     controls.update();
+    const shadowDistance = Math.max(maxDim * 2, 1000);
+    const shadowExtent = Math.max(maxDim * 0.75, 100);
+    sun.position.copy(center).addScaledVector(sunDirection, shadowDistance);
+    sun.target.position.copy(center);
+    sun.shadow.camera.left = -shadowExtent;
+    sun.shadow.camera.right = shadowExtent;
+    sun.shadow.camera.top = shadowExtent;
+    sun.shadow.camera.bottom = -shadowExtent;
+    sun.shadow.camera.far = shadowDistance + shadowExtent * 2;
+    sun.shadow.camera.updateProjectionMatrix();
     return maxDim;
   }
 
@@ -241,15 +311,17 @@ export function createViewer(container) {
     if (pedestrianActive) setPedestrianMode(false);
     currentRoads = data.roads;
     clearContent();
-    addMerged(data.other.map((pts) => flatGeometry(pts, 0.05)), new THREE.MeshBasicMaterial({ color: 0x616b76, side: THREE.DoubleSide }));
-    addMerged(data.green.map((pts) => flatGeometry(pts, 0.1)), new THREE.MeshBasicMaterial({ color: 0x43a047, side: THREE.DoubleSide }));
-    addMerged(data.water.map((pts) => flatGeometry(pts, 0.15)), new THREE.MeshBasicMaterial({ color: 0x1e88e5, side: THREE.DoubleSide }));
+    addMerged(data.other.map((pts) => flatGeometry(pts, 0.05)), materials.other, false);
+    addMerged(data.green.map((pts) => flatGeometry(pts, 0.1)), materials.green, false);
+    addMerged(data.water.map((pts) => flatGeometry(pts, 0.15)), materials.water, false);
     const roadGeos = [
       ...data.roads.map((r) => ribbonGeometry(r.points, r.style, 0.3)),
       ...data.rails.map((r) => ribbonGeometry(r.points, r.style, 0.25)),
     ];
-    addMerged(roadGeos, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    addMerged(buildingGeometries(data.buildings), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }));
+    addMerged(roadGeos, materials.road, false);
+    const buildingParts = buildingGeometries(data.buildings);
+    addMerged(buildingParts.walls, [materials.roof, materials.building], true, true);
+    addMerged(buildingParts.roofs, materials.roof);
     const pointPois = [];
     const modelObjects = [];
     for (const poi of data.pois) {
@@ -257,6 +329,12 @@ export function createViewer(container) {
       if (object) {
         object.position.set(poi.x, 0, poi.z);
         object.userData.poi = poi;
+        object.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
         modelObjects.push(object);
         content.add(object);
       } else {

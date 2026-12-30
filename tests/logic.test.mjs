@@ -7,6 +7,7 @@ import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
+import { EYE_HEIGHT, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, constrainToRoads, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
 
 test('isClosedWay', () => {
   assert.equal(isClosedWay(['1', '2', '1']), false);
@@ -128,6 +129,122 @@ test('navigation désactive le damping et met à jour les vitesses', () => {
     assert.equal(listeners.size, 0);
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
+  }
+});
+
+test('piéton : déplacements ASWD normalisés', () => {
+  const forward = movementDelta(0, 1, 0, 2);
+  assert.ok(Math.abs(forward.x) < 1e-9);
+  assert.ok(Math.abs(forward.z + 2) < 1e-9);
+  const strafe = movementDelta(0, 0, 1, 2);
+  assert.ok(Math.abs(strafe.x - 2) < 1e-9);
+  assert.ok(Math.abs(strafe.z) < 1e-9);
+  const diagonal = movementDelta(0, 1, 1, 2);
+  assert.ok(Math.abs(Math.hypot(diagonal.x, diagonal.z) - 2) < 1e-9);
+  const left = movementDelta(Math.PI / 2, 1, 0, 2);
+  assert.ok(Math.abs(left.x + 2) < 1e-9);
+  assert.equal(isEditableTarget({ tagName: 'INPUT' }), true);
+  assert.equal(isEditableTarget({ tagName: 'DIV' }), false);
+});
+
+test('piéton : regard souris et zoom molette', () => {
+  const angles = lookAngles(0, 0, 100, -50);
+  assert.ok(Math.abs(angles.yaw + 0.2) < 1e-9);
+  assert.ok(Math.abs(angles.pitch - 0.1) < 1e-9);
+  assert.ok(lookAngles(0, 1.4, 0, -1000).pitch <= Math.PI / 2);
+  assert.equal(fovAfterWheel(70, -100), 68);
+  assert.equal(fovAfterWheel(70, 100), 72);
+  assert.equal(fovAfterWheel(20, -100), 20);
+  assert.equal(fovAfterWheel(90, 100), 90);
+  assert.equal(fovAfterWheel(70, 0), 70);
+});
+
+test('piéton : positionnement initial sur la rue', () => {
+  const roads = [
+    { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }] },
+    { points: [{ x: 0, z: 10 }, { x: 0, z: 20 }] },
+  ];
+  assert.deepEqual(nearestRoadPoint({ x: 5, z: 5 }, roads), { x: 5, z: 0 });
+  assert.deepEqual(nearestRoadPoint({ x: 5, z: 5 }, []), { x: 5, z: 5 });
+});
+
+test('piéton : déplacement contraint à l’emprise des rues', () => {
+  const roads = [{ points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], style: { width: 4 } }];
+  assert.deepEqual(constrainToRoads({ x: 5, z: 1 }, roads), { x: 5, z: 1 });
+  const constrained = constrainToRoads({ x: 5, z: 3 }, roads);
+  assert.ok(Math.abs(constrained.x - 5) < 1e-9);
+  assert.ok(Math.abs(constrained.z - 2) < 1e-9);
+  assert.deepEqual(constrainToRoads({ x: 5, z: 3 }, []), { x: 5, z: 3 });
+});
+
+test('piéton : contrôleur, marche, regard et sortie', () => {
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  const windowListeners = new Map();
+  const domListeners = new Map();
+  globalThis.window = {
+    addEventListener: (name, callback) => windowListeners.set(name, callback),
+    removeEventListener: (name) => windowListeners.delete(name),
+  };
+  globalThis.document = { pointerLockElement: null, exitPointerLock: () => {} };
+  const domElement = {
+    addEventListener: (name, callback) => {
+      if (!domListeners.has(name)) domListeners.set(name, []);
+      domListeners.get(name).push(callback);
+    },
+    removeEventListener: (name, callback) => {
+      domListeners.set(name, (domListeners.get(name) || []).filter((listener) => listener !== callback));
+    },
+  };
+  const camera = {
+    position: {
+      x: 0,
+      y: 0,
+      z: 0,
+      set(x, y, z) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+      },
+    },
+    rotation: { order: 'XYZ', x: 0, y: 0, z: 0 },
+    fov: 50,
+    updateProjectionMatrix() {
+      this.projectionUpdated = true;
+    },
+  };
+  const dispatch = (listeners, name, event) => {
+    const callbacks = listeners.get(name) || [];
+    for (const callback of Array.isArray(callbacks) ? callbacks : [callbacks]) callback(event);
+  };
+  const controller = createPedestrianController(camera, domElement);
+  try {
+    controller.enter({ position: { x: 0, z: 0 }, direction: { x: 0, y: 0, z: -1 }, roads: [] });
+    assert.equal(controller.isActive(), true);
+    assert.equal(camera.position.y, EYE_HEIGHT);
+    assert.equal(camera.fov, PEDESTRIAN_FOV);
+    dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
+    controller.update(1);
+    assert.ok(Math.abs(camera.position.z + 2) < 1e-9);
+    dispatch(windowListeners, 'keyup', { code: 'KeyW' });
+    controller.update(1);
+    assert.ok(Math.abs(camera.position.z + 2) < 1e-9);
+    dispatch(domListeners, 'pointerdown', { clientX: 100, clientY: 100, button: 0 });
+    dispatch(domListeners, 'pointermove', { clientX: 200, clientY: 50, buttons: 1 });
+    assert.ok(Math.abs(camera.rotation.y + 0.2) < 1e-9);
+    assert.ok(Math.abs(camera.rotation.x - 0.1) < 1e-9);
+    dispatch(domListeners, 'pointerup', {});
+    const fov = camera.fov;
+    dispatch(domListeners, 'wheel', { deltaY: -100, preventDefault() {} });
+    assert.equal(camera.fov, fov - 2);
+    controller.exit();
+    assert.equal(controller.isActive(), false);
+  } finally {
+    controller.dispose();
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
   }
 });
 

@@ -5,6 +5,7 @@ import { roofTriangles, extrusionColors } from './roofs.js';
 import { createPoiObject } from './poi-models.js';
 import { createConstantSpeedNavigation } from './navigation.js';
 import { createPoiPopup } from './poi-popup.js';
+import { createPedestrianController, isEditableTarget } from './pedestrian.js';
 
 export function createViewer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -20,6 +21,11 @@ export function createViewer(container) {
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
   const navigation = createConstantSpeedNavigation(controls, camera, renderer.domElement);
   const popup = createPoiPopup(document.getElementById('poi-popup'), camera, renderer.domElement);
+  let currentRoads = [];
+  let pedestrianActive = false;
+  let orbitState = null;
+  const pedestrian = createPedestrianController(camera, renderer.domElement);
+  const modeIndicator = document.getElementById('mode-indicator');
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -28,6 +34,57 @@ export function createViewer(container) {
 
   let content = new THREE.Group();
   scene.add(content);
+
+  function updateModeIndicator() {
+    if (!modeIndicator) return;
+    modeIndicator.textContent = pedestrianActive
+      ? 'Mode piéton · V : quitter · ASWD/ZQSD : marche · Souris : regard · Molette : zoom'
+      : 'Vue orbitale · V : mode piéton';
+  }
+
+  function setPedestrianMode(active) {
+    if (active === pedestrianActive) return;
+    if (active) {
+      orbitState = {
+        position: camera.position.clone(),
+        target: controls.target.clone(),
+        fov: camera.fov,
+      };
+      controls.enabled = false;
+      navigation.setEnabled(false);
+      popup.setEnabled(false);
+      popup.hide();
+      pedestrian.enter({
+        position: controls.target,
+        direction: camera.getWorldDirection(new THREE.Vector3()),
+        roads: currentRoads,
+      });
+      pedestrianActive = true;
+    } else {
+      pedestrian.exit();
+      if (orbitState) {
+        camera.position.copy(orbitState.position);
+        controls.target.copy(orbitState.target);
+        camera.fov = orbitState.fov;
+        camera.updateProjectionMatrix();
+      }
+      controls.enabled = true;
+      navigation.setEnabled(true);
+      popup.setEnabled(true);
+      pedestrianActive = false;
+      orbitState = null;
+      controls.update();
+    }
+    updateModeIndicator();
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'KeyV' && !event.repeat && !isEditableTarget(event.target)) {
+      event.preventDefault();
+      setPedestrianMode(!pedestrianActive);
+    }
+  });
+  updateModeIndicator();
 
   function clearContent() {
     scene.remove(content);
@@ -149,6 +206,7 @@ export function createViewer(container) {
   }
 
   function fitView() {
+    if (pedestrianActive) setPedestrianMode(false);
     const box = new THREE.Box3().setFromObject(content);
     if (box.isEmpty()) return 0;
     const center = box.getCenter(new THREE.Vector3());
@@ -164,6 +222,8 @@ export function createViewer(container) {
   }
 
   function setData(data) {
+    if (pedestrianActive) setPedestrianMode(false);
+    currentRoads = data.roads;
     clearContent();
     addMerged(data.other.map((pts) => flatGeometry(pts, 0.05)), new THREE.MeshBasicMaterial({ color: 0x616b76, side: THREE.DoubleSide }));
     addMerged(data.green.map((pts) => flatGeometry(pts, 0.1)), new THREE.MeshBasicMaterial({ color: 0x43a047, side: THREE.DoubleSide }));
@@ -212,9 +272,16 @@ export function createViewer(container) {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
-  renderer.setAnimationLoop(() => {
-    navigation.update();
-    controls.update();
+  let previousFrameTime = null;
+  renderer.setAnimationLoop((time) => {
+    const delta = previousFrameTime === null ? 1 / 60 : Math.min(Math.max((time - previousFrameTime) / 1000, 0), 0.1);
+    previousFrameTime = time;
+    if (pedestrianActive) {
+      pedestrian.update(delta);
+    } else {
+      navigation.update();
+      controls.update();
+    }
     renderer.render(scene, camera);
   });
 

@@ -27,6 +27,7 @@ export function findClosestPoi(pois, camera, rect, x, y, radius = HOVER_RADIUS) 
 export function createPoiPopup(element, camera, domElement) {
   let pois = [];
   let modelObjects = [];
+  let enabled = true;
   let pointerDown = null;
   let dragged = false;
   const raycaster = new THREE.Raycaster();
@@ -37,6 +38,7 @@ export function createPoiPopup(element, camera, domElement) {
   }
 
   function show(poi, event) {
+    if (!enabled) return;
     element.replaceChildren();
     const title = document.createElement('strong');
     title.textContent = poi.name || poi.value || 'Point d’intérêt';
@@ -89,6 +91,10 @@ export function createPoiPopup(element, camera, domElement) {
   }
 
   function onPointerMove(event) {
+    if (!enabled) {
+      hide();
+      return;
+    }
     if (pointerDown && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > CLICK_TOLERANCE) dragged = true;
     if (event.buttons !== 0) {
       hide();
@@ -100,11 +106,16 @@ export function createPoiPopup(element, camera, domElement) {
   }
 
   function onPointerDown(event) {
+    if (!enabled) return;
     pointerDown = { x: event.clientX, y: event.clientY };
     dragged = false;
   }
 
   function onClick(event) {
+    if (!enabled) {
+      hide();
+      return;
+    }
     const isClick = pointerDown && !dragged && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) <= CLICK_TOLERANCE;
     pointerDown = null;
     if (!isClick) {
@@ -123,6 +134,10 @@ export function createPoiPopup(element, camera, domElement) {
   domElement.addEventListener('wheel', hide);
 
   return {
+    setEnabled(value) {
+      enabled = value;
+      if (!enabled) hide();
+    },
     setPois(value, models = []) {
       pois = value;
       modelObjects = models;

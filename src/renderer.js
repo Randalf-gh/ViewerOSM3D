@@ -8,6 +8,7 @@ import { createConstantSpeedNavigation } from './navigation.js';
 import { createPoiPopup } from './poi-popup.js';
 import { createPedestrianController, isEditableTarget, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED } from './pedestrian.js';
 import { createProceduralMaterial } from './materials.js';
+import { fenceGeometries, hedgeGeometries } from './barrier-geometries.js';
 
 export function createViewer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -84,6 +85,8 @@ export function createViewer(container) {
     green: createProceduralMaterial(renderer, 'grass', { color: 0x43a047, roughness: 0.95, side: THREE.DoubleSide }),
     water: createProceduralMaterial(renderer, 'water', { color: 0x1e88e5, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
     road: createProceduralMaterial(renderer, 'asphalt', { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
+    fence: createProceduralMaterial(renderer, 'default', { vertexColors: true, roughness: 0.8, metalness: 0.15 }),
+    hedge: createProceduralMaterial(renderer, 'grass', { vertexColors: true, roughness: 0.95 }),
     building: createProceduralMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }),
     roof: createProceduralMaterial(renderer, 'roof', { vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }),
   };
@@ -319,6 +322,8 @@ export function createViewer(container) {
       ...data.rails.map((r) => ribbonGeometry(r.points, r.style, 0.25)),
     ];
     addMerged(roadGeos, materials.road, false);
+    addMerged(fenceGeometries(data.fences), materials.fence);
+    addMerged(hedgeGeometries(data.hedges), materials.hedge);
     const buildingParts = buildingGeometries(data.buildings);
     addMerged(buildingParts.walls, [materials.roof, materials.building], true, true);
     addMerged(buildingParts.roofs, materials.roof);

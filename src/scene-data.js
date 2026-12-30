@@ -1,6 +1,7 @@
 import { isClosedWay } from './parser.js';
 import { roadStyle, wayCategory, poiInfo, RAIL_STYLE } from './catalog.js';
 import { buildingSpec } from './buildings.js';
+import { fenceSpec, hedgeSpec } from './barriers.js';
 
 export function makeProjector(nodes) {
   let minLat = Infinity;
@@ -59,7 +60,7 @@ export function buildSceneData(osm) {
     const n = osm.nodes.get(ref);
     return n ? project(n.lat, n.lon) : null;
   };
-  const data = { buildings: [], roads: [], rails: [], water: [], green: [], other: [], pois: [] };
+  const data = { buildings: [], roads: [], rails: [], water: [], green: [], other: [], fences: [], hedges: [], pois: [] };
   const toPoints = (refs) => {
     const pts = refs.map(pointOf);
     return pts.some((p) => p === null) ? null : pts;
@@ -78,7 +79,9 @@ export function buildSceneData(osm) {
     if (category === null) continue;
     const pts = toPoints(way.refs);
     if (pts === null) continue;
-    if (category === 'road') data.roads.push({ points: pts, style: roadStyle(way.tags.highway) });
+    if (category === 'fence') data.fences.push({ points: pts, ...fenceSpec(way.tags) });
+    else if (category === 'hedge') data.hedges.push({ points: pts, ...hedgeSpec(way.tags) });
+    else if (category === 'road') data.roads.push({ points: pts, style: roadStyle(way.tags.highway) });
     else if (category === 'rail') data.rails.push({ points: pts, style: RAIL_STYLE });
     else if (!isClosedWay(way.refs)) continue;
     else if (category === 'building') {
@@ -103,7 +106,7 @@ export function buildSceneData(osm) {
     }
     if (rel.tags.type !== 'multipolygon') continue;
     const category = wayCategory(rel.tags);
-    if (category === null || category === 'road' || category === 'rail') continue;
+    if (category === null || category === 'road' || category === 'rail' || category === 'fence' || category === 'hedge') continue;
     const outerRefs = rel.members
       .filter((m) => m.type === 'way' && (m.role === 'outer' || m.role === ''))
       .map((m) => osm.ways.get(m.ref))
@@ -131,6 +134,8 @@ export function buildSceneData(osm) {
     water: data.water.length,
     green: data.green.length,
     other: data.other.length,
+    fences: data.fences.length,
+    hedges: data.hedges.length,
     pois: data.pois.length,
   };
   return data;

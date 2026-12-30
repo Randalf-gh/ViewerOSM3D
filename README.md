@@ -15,6 +15,8 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
   - `pyramidal` : pyramide vers un point
 - Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
 - Routes et rails avec largeur et couleur selon leur classe
+- Clôtures `barrier=fence` avec `fence_type` (`chain_link`, `panel`, `slatted`, `wire`, `concrete`, etc.), matériau, couleur et hauteur
+- Haies `barrier=hedge` volumétriques avec hauteur, largeur et couleur personnalisables
 - Zones d'eau, espaces verts et autres zones
 - Points d'intérêt (amenity, shop, tourism, leisure, historic...) ; les bancs, arbres, bornes d’incendie, poubelles, lampadaires, bollards et boîtes aux lettres sont représentés par des objets 3D low-poly
 - Les tags `colour` ou `color` adaptent la couleur principale des modèles POI
@@ -43,6 +45,8 @@ Ou publiez le dépôt via GitHub Pages. Une connexion Internet est nécessaire p
 - `src/main.js` : interface utilisateur et chargement des fichiers
 - `src/parser.js` : parsing XML `.osm`
 - `src/catalog.js` : catégorisation des tags (routes, zones, POI)
+- `src/barriers.js` : paramètres des clôtures et haies
+- `src/barrier-geometries.js` : géométries 3D des clôtures et haies
 - `src/buildings.js` : hauteur, couleur et forme des toits
 - `src/roofs.js` : géométrie des toits (triangles)
 - `src/scene-data.js` : projection et préparation des données de la scène

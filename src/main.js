@@ -18,7 +18,7 @@ async function loadFile(file) {
     const title = document.createElement('strong');
     title.textContent = file.name;
     const line = document.createElement('div');
-    line.textContent = `Bâtiments : ${s.buildings} · Routes/rails : ${s.roads} · Eau : ${s.water} · Verts : ${s.green} · Autres zones : ${s.other} · POI : ${s.pois}`;
+    line.textContent = `Bâtiments : ${s.buildings} · Routes/rails : ${s.roads} · Clôtures : ${s.fences} · Haies : ${s.hedges} · Eau : ${s.water} · Verts : ${s.green} · Autres zones : ${s.other} · POI : ${s.pois}`;
     statsEl.append(title, line);
   } catch (e) {
     errorEl.textContent = `Erreur : ${e.message}`;

@@ -225,10 +225,10 @@ test('piéton : contrôleur, marche, regard et sortie', () => {
     assert.equal(camera.fov, PEDESTRIAN_FOV);
     dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
     controller.update(1);
-    assert.ok(Math.abs(camera.position.z + 2) < 1e-9);
+    assert.ok(Math.abs(camera.position.z + 5) < 1e-9);
     dispatch(windowListeners, 'keyup', { code: 'KeyW' });
     controller.update(1);
-    assert.ok(Math.abs(camera.position.z + 2) < 1e-9);
+    assert.ok(Math.abs(camera.position.z + 5) < 1e-9);
     dispatch(domListeners, 'pointerdown', { clientX: 100, clientY: 100, button: 0 });
     dispatch(domListeners, 'pointermove', { clientX: 200, clientY: 50, buttons: 1 });
     assert.ok(Math.abs(camera.rotation.y + 0.2) < 1e-9);

@@ -1,5 +1,5 @@
 export const EYE_HEIGHT = 1.8;
-export const WALK_SPEED = 2;
+export const WALK_SPEED = 5;
 export const PEDESTRIAN_FOV = 70;
 export const MIN_FOV = 20;
 export const MAX_FOV = 90;

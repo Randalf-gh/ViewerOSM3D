@@ -5,7 +5,7 @@ import { roofTriangles, extrusionColors } from './roofs.js';
 import { createPoiObject } from './poi-models.js';
 import { createConstantSpeedNavigation } from './navigation.js';
 import { createPoiPopup } from './poi-popup.js';
-import { createPedestrianController, isEditableTarget } from './pedestrian.js';
+import { createPedestrianController, isEditableTarget, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED } from './pedestrian.js';
 
 export function createViewer(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -26,6 +26,20 @@ export function createViewer(container) {
   let orbitState = null;
   const pedestrian = createPedestrianController(camera, renderer.domElement);
   const modeIndicator = document.getElementById('mode-indicator');
+  const speedInput = document.getElementById('pedestrian-speed-input');
+  const speedValue = document.getElementById('pedestrian-speed-value');
+  if (speedInput && speedValue) {
+    speedInput.min = String(MIN_WALK_SPEED);
+    speedInput.max = String(MAX_WALK_SPEED);
+    speedInput.value = String(WALK_SPEED);
+    const updateSpeed = () => {
+      const speed = Number(speedInput.value);
+      speedValue.textContent = `${speed} m/s`;
+      pedestrian.setSpeed(speed);
+    };
+    speedInput.addEventListener('input', updateSpeed);
+    updateSpeed();
+  }
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -79,8 +93,10 @@ export function createViewer(container) {
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'KeyV' && !event.repeat && !isEditableTarget(event.target)) {
+    const isSpeedInput = speedInput && event.target === speedInput;
+    if (event.code === 'KeyV' && !event.repeat && (!isEditableTarget(event.target) || isSpeedInput)) {
       event.preventDefault();
+      if (speedInput) speedInput.blur();
       setPedestrianMode(!pedestrianActive);
     }
   });

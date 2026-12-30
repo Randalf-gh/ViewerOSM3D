@@ -21,6 +21,9 @@
   #legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
   button { background: #2c333b; color: #e8eaed; border: 1px solid #4a5560; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 12px; }
   button:hover { background: #3a434d; }
+  #pedestrian-speed-control { margin: 10px 0; font-size: 12px; color: #c5cdd5; }
+  #pedestrian-speed-control label { display: flex; justify-content: space-between; gap: 8px; }
+  #pedestrian-speed-input { display: block; width: 100%; margin: 6px 0 0; accent-color: #8ab4f8; }
   #help { font-size: 11px; color: #9aa4af; margin: 10px 0 0; line-height: 1.5; }
   #mode-indicator { position: fixed; top: 12px; right: 12px; z-index: 10; max-width: 420px; background: rgba(24, 28, 33, 0.94); border: 1px solid #2c333b; border-radius: 8px; padding: 8px 10px; font-size: 12px; pointer-events: none; }
   #poi-popup { position: fixed; z-index: 20; max-width: 320px; pointer-events: none; background: rgba(24, 28, 33, 0.96); border: 1px solid #4a5560; border-radius: 8px; padding: 10px; font-size: 12px; }
@@ -51,6 +54,10 @@
     <span><i style="background:#e91e63"></i>POI / objets 3D</span>
   </div>
   <button id="fit-view" type="button">Recentrer la vue</button>
+  <div id="pedestrian-speed-control">
+    <label for="pedestrian-speed-input"><span>Vitesse piéton</span><output id="pedestrian-speed-value" for="pedestrian-speed-input">10 m/s</output></label>
+    <input id="pedestrian-speed-input" type="range" min="1" max="50" step="1" value="10" />
+  </div>
   <p id="help">V : mode piéton · Rotation : clic-glisser · Zoom : molette · Déplacement : clic-droit-glisser · Survol ou clic d’un POI : tags.<br />Les modules JavaScript locaux doivent être servis en HTTP (npx serve) ou via GitHub Pages : l'ouverture directe en file:// est bloquée par les navigateurs.</p>
 </div>
 <div id="error" hidden></div>

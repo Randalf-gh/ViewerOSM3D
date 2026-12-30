@@ -7,7 +7,7 @@ import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
-import { EYE_HEIGHT, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, constrainToRoads, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
+import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
 
 test('isClosedWay', () => {
   assert.equal(isClosedWay(['1', '2', '1']), false);
@@ -147,6 +147,14 @@ test('piéton : déplacements ASWD normalisés', () => {
   assert.equal(isEditableTarget({ tagName: 'DIV' }), false);
 });
 
+test('piéton : vitesse réglable et bornée', () => {
+  assert.equal(WALK_SPEED, 10);
+  assert.equal(clampWalkSpeed(12), 12);
+  assert.equal(clampWalkSpeed(0), MIN_WALK_SPEED);
+  assert.equal(clampWalkSpeed(1000), MAX_WALK_SPEED);
+  assert.equal(clampWalkSpeed('invalid'), WALK_SPEED);
+});
+
 test('piéton : regard souris et zoom molette', () => {
   const angles = lookAngles(0, 0, 100, -50);
   assert.ok(Math.abs(angles.yaw + 0.2) < 1e-9);
@@ -225,10 +233,15 @@ test('piéton : contrôleur, marche, regard et sortie', () => {
     assert.equal(camera.fov, PEDESTRIAN_FOV);
     dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
     controller.update(1);
-    assert.ok(Math.abs(camera.position.z + 5) < 1e-9);
+    assert.ok(Math.abs(camera.position.z + WALK_SPEED) < 1e-9);
     dispatch(windowListeners, 'keyup', { code: 'KeyW' });
     controller.update(1);
-    assert.ok(Math.abs(camera.position.z + 5) < 1e-9);
+    assert.ok(Math.abs(camera.position.z + WALK_SPEED) < 1e-9);
+    controller.setSpeed(12);
+    dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
+    controller.update(1);
+    assert.ok(Math.abs(camera.position.z + (WALK_SPEED + 12)) < 1e-9);
+    dispatch(windowListeners, 'keyup', { code: 'KeyW' });
     dispatch(domListeners, 'pointerdown', { clientX: 100, clientY: 100, button: 0 });
     dispatch(domListeners, 'pointermove', { clientX: 200, clientY: 50, buttons: 1 });
     assert.ok(Math.abs(camera.rotation.y + 0.2) < 1e-9);

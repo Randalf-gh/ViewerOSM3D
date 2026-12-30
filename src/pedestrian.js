@@ -1,5 +1,7 @@
 export const EYE_HEIGHT = 1.8;
-export const WALK_SPEED = 5;
+export const WALK_SPEED = 10;
+export const MIN_WALK_SPEED = 1;
+export const MAX_WALK_SPEED = 50;
 export const PEDESTRIAN_FOV = 70;
 export const MIN_FOV = 20;
 export const MAX_FOV = 90;
@@ -33,6 +35,12 @@ export function lookAngles(yaw, pitch, movementX, movementY, sensitivity = 0.002
 export function fovAfterWheel(fov, deltaY) {
   if (!deltaY) return fov;
   return Math.max(MIN_FOV, Math.min(MAX_FOV, fov + Math.sign(deltaY) * 2));
+}
+
+export function clampWalkSpeed(value) {
+  const speed = Number(value);
+  if (!Number.isFinite(speed)) return WALK_SPEED;
+  return Math.max(MIN_WALK_SPEED, Math.min(MAX_WALK_SPEED, speed));
 }
 
 function closestPointOnRoad(position, road) {
@@ -109,6 +117,7 @@ export function createPedestrianController(camera, domElement) {
   let pitch = 0;
   let position = { x: 0, z: 0 };
   let roads = [];
+  let walkSpeed = WALK_SPEED;
   let looking = false;
   let lastPointer = { x: 0, y: 0 };
   const keys = new Set();
@@ -226,11 +235,14 @@ export function createPedestrianController(camera, domElement) {
       const forward = (keys.has('KeyW') || keys.has('KeyZ') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
       const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('KeyQ') || keys.has('ArrowLeft') ? 1 : 0);
       if (forward !== 0 || strafe !== 0) {
-        const movement = movementDelta(yaw, forward, strafe, WALK_SPEED * delta);
+        const movement = movementDelta(yaw, forward, strafe, walkSpeed * delta);
         position = constrainToRoads({ x: position.x + movement.x, z: position.z + movement.z }, roads);
       }
       camera.position.set(position.x, EYE_HEIGHT, position.z);
       applyRotation();
+    },
+    setSpeed(value) {
+      walkSpeed = clampWalkSpeed(value);
     },
     setRoads(value) {
       roads = value;

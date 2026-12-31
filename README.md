@@ -42,7 +42,7 @@ Ou publiez le dépôt via GitHub Pages. Une connexion Internet est nécessaire p
 
 ## Assets open source
 
-Les textures PBR, le HDRI et le modèle du banc sont stockés localement dans `assets/` et sont sous licence CC0 Poly Haven. Les sources et auteurs sont listés dans `assets/LICENSES.md`. Si un asset ne peut pas être chargé, le rendu procédural correspondant est utilisé en repli.
+Les textures PBR, le HDRI et le modèle du banc sont stockés localement dans `assets/` et sont sous licence CC0 Poly Haven. Les sources et auteurs sont listés dans `assets/LICENSES.md`. Les maps diffuse des façades et toits sont désaturées pour préserver les couleurs `building:color` et `roof:color`. Si un asset ne peut pas être chargé, le rendu procédural correspondant est utilisé en repli.
 
 ## Structure
 

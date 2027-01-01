@@ -1,4 +1,5 @@
 import { findFreePosition, resolveBuildingCollisions } from './collisions.js';
+import { elevationOf } from './levels.js';
 
 export const EYE_HEIGHT = 1.8;
 export const WALK_SPEED = 10;
@@ -88,6 +89,23 @@ function roadHalfWidth(road) {
   return (Number.isFinite(width) && width > 0 ? width : 5) / 2;
 }
 
+export function roadElevationAt(position = { x: 0, z: 0 }, roads = [], currentElevation = null) {
+  const hasReference = Number.isFinite(currentElevation);
+  let closest = null;
+  for (const road of roads) {
+    const projection = closestPointOnRoad(position, road);
+    if (!projection || projection.distance > roadHalfWidth(road)) continue;
+    const elevation = elevationOf(road);
+    const verticalDistance = hasReference ? Math.abs(elevation - currentElevation) : 0;
+    if (!closest
+      || (hasReference && verticalDistance < closest.verticalDistance - 1e-9)
+      || ((!hasReference || Math.abs(verticalDistance - closest.verticalDistance) <= 1e-9) && projection.distance < closest.distance)) {
+      closest = { elevation, distance: projection.distance, verticalDistance };
+    }
+  }
+  return closest ? closest.elevation : 0;
+}
+
 export function constrainToRoads(position, roads = []) {
   let nearest = null;
   let nearestDistance = Infinity;
@@ -118,6 +136,7 @@ export function createPedestrianController(camera, domElement) {
   let yaw = 0;
   let pitch = 0;
   let position = { x: 0, z: 0 };
+  let groundElevation = 0;
   let roads = [];
   let buildings = [];
   let walkSpeed = WALK_SPEED;
@@ -216,7 +235,7 @@ export function createPedestrianController(camera, domElement) {
   }
 
   return {
-    enter({ position: start = { x: 0, z: 0 }, direction = { x: 0, y: 0, z: -1 }, roads: roadData = [], buildings: buildingData = [] } = {}) {
+    enter({ position: start = { x: 0, z: 0 }, direction = { x: 0, y: 0, z: -1 }, roads: roadData = [], buildings: buildingData = [], elevation: initialElevation = null } = {}) {
       roads = roadData;
       buildings = buildingData;
       position = findFreePosition(start, buildings);
@@ -225,7 +244,8 @@ export function createPedestrianController(camera, domElement) {
       active = true;
       keys.clear();
       looking = false;
-      camera.position.set(position.x, EYE_HEIGHT, position.z);
+      groundElevation = roadElevationAt(position, roads, initialElevation);
+      camera.position.set(position.x, groundElevation + EYE_HEIGHT, position.z);
       camera.fov = PEDESTRIAN_FOV;
       camera.updateProjectionMatrix();
       applyRotation();
@@ -243,9 +263,11 @@ export function createPedestrianController(camera, domElement) {
         const movement = movementDelta(yaw, forward, strafe, distance / steps);
         for (let index = 0; index < steps; index++) {
           position = resolveBuildingCollisions(position, { x: position.x + movement.x, z: position.z + movement.z }, buildings);
+          groundElevation = roadElevationAt(position, roads, groundElevation);
         }
       }
-      camera.position.set(position.x, EYE_HEIGHT, position.z);
+      groundElevation = roadElevationAt(position, roads, groundElevation);
+      camera.position.set(position.x, groundElevation + EYE_HEIGHT, position.z);
       applyRotation();
     },
     setSpeed(value) {

@@ -15,7 +15,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
   - `pyramidal` : pyramide vers un point
 - Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
 - Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages et points d’intersection canonicalisés pour éviter le clignotement
-- Voies multi-niveaux : `tunnel=*` et `bridge=*` (toute valeur sauf `no`) sont identifiables, et `layer` (0 par défaut) place les routes et rails à 4 m par niveau ; les croisements entre niveaux différents ne sont pas fusionnés
+- Voies multi-niveaux : `tunnel=*` et `bridge=*` (toute valeur sauf `no`) sont identifiables, et `layer` (0 par défaut) place les routes et rails à 4 m par niveau ; les croisements entre niveaux différents ne sont pas fusionnés et des murs latéraux relient les voies sous le sol au niveau zéro
 - UV des haies proportionnels à leurs dimensions pour éviter l’étirement des textures
 - Panneaux d’information 3D pour `information=board`
 - Voitures générées sur les parkings avec rangées orientées, occupation partielle, formes, couleurs et empreintes contrôlées
@@ -29,7 +29,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Navigation : zoom et déplacement à vitesse monde constante, sans inertie
 - Rendu PBR : textures procédurales et assets open source Poly Haven pour l’asphalte, l’herbe, les feuilles, les façades et les toits, HDRI, ciel dynamique, environnement et ombres douces
 - Banc 3D glTF open source avec repli sur le modèle procédural
-- Mode piéton (`V`) : vue première personne à 1,8 m, déplacement ASWD/ZQSD libre hors routes avec collisions et glissement le long des bâtiments, vitesse réglable de 1 à 50 m/s (10 m/s par défaut), souris pour le regard et molette pour le zoom
+- Mode piéton (`V`) : vue première personne à 1,8 m au-dessus du sol ou de la route, déplacement ASWD/ZQSD libre hors routes avec collisions et glissement le long des bâtiments, suivi de l’altitude des routes multi-niveaux, vitesse réglable de 1 à 50 m/s (10 m/s par défaut), souris pour le regard et molette pour le zoom
 - Relations `multipolygon` (assemblage des contours extérieurs)
 - Relations `type=building` : les ways de rôle `outline` sont ignorés, les ways de rôle `part` sont affichés comme bâtiments (hauteur, couleur, toit...) avec héritage des tags de la relation, surchargeables par ceux de la partie
 
@@ -57,6 +57,7 @@ Les textures PBR, le HDRI et le modèle du banc sont stockés localement dans `a
 - `src/parser.js` : parsing XML `.osm`
 - `src/catalog.js` : catégorisation des tags (routes, zones, POI)
 - `src/road.js` : offsets et jointures des rubans de routes
+- `src/road-walls.js` : murs latéraux et triangulation des voies sous le sol
 - `src/levels.js` : tags `layer`, `tunnel` et `bridge`, et altitude des voies
 - `src/cars.js` : génération déterministe des voitures de parkings
 - `src/collisions.js` : collisions piéton et glissement le long des bâtiments

@@ -11,7 +11,8 @@ import { createSurfaceMaterial } from './materials.js';
 import { fenceGeometries, hedgeGeometries } from './barrier-geometries.js';
 import { splitExtrusion } from './extrusion.js';
 import { ribbonSegments } from './road.js';
-import { LAYER_HEIGHT, parseLayer } from './levels.js';
+import { quadTriangles, retainingWallQuads } from './road-walls.js';
+import { elevationOf, parseLayer } from './levels.js';
 
 export function createViewer(container, assets = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -222,6 +223,23 @@ export function createViewer(container, assets = {}) {
     return geo;
   }
 
+  function retainingWallGeometry(quad) {
+    const positions = [];
+    const uvs = [];
+    const origin = quad[0];
+    const minY = Math.min(...quad.map((point) => point.y));
+    for (const point of quadTriangles(quad)) {
+      positions.push(point.x, point.y, point.z);
+      uvs.push(Math.hypot(point.x - origin.x, point.z - origin.z), point.y - minY);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.computeVertexNormals();
+    setColor(geometry, new THREE.Color(0xb0bec5));
+    return geometry;
+  }
+
   function setColor(geo, color) {
     const count = geo.getAttribute('position').count;
     const colors = new Float32Array(count * 3);
@@ -285,7 +303,7 @@ export function createViewer(container, assets = {}) {
     }
     for (const [layer, group] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
       const geometries = group.map((item) => {
-        const elevation = Number.isFinite(item.elevation) ? item.elevation : layer * LAYER_HEIGHT;
+        const elevation = elevationOf(item);
         return ribbonGeometry(item.points, item.style, baseY + elevation);
       });
       addMerged(geometries, material, false, renderOrder + layer);
@@ -341,6 +359,11 @@ export function createViewer(container, assets = {}) {
     addMerged(data.other.map((pts) => flatGeometry(pts, 0.05)), materials.other, false);
     addMerged(data.green.map((pts) => flatGeometry(pts, 0.1)), materials.green, false);
     addMerged(data.water.map((pts) => flatGeometry(pts, 0.15)), materials.water, false);
+    const retainingWalls = [
+      ...retainingWallQuads(data.roads, 0.3, 0.05).map((quad) => retainingWallGeometry(quad)),
+      ...retainingWallQuads(data.rails, 0.25, 0.05).map((quad) => retainingWallGeometry(quad)),
+    ];
+    addMerged(retainingWalls, materials.building);
     addRibbonLevels(data.rails, materials.rail, 0.25, 0);
     addRibbonLevels(data.roads, materials.road, 0.3, 1);
     addMerged(fenceGeometries(data.fences), materials.fence);

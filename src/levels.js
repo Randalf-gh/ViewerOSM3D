@@ -9,6 +9,10 @@ function structureTag(value) {
   return value !== undefined && value !== null && String(value).trim().toLowerCase() !== 'no';
 }
 
+export function elevationOf(way = {}) {
+  return Number.isFinite(way.elevation) ? way.elevation : parseLayer(way.layer) * LAYER_HEIGHT;
+}
+
 export function wayLevel(tags = {}) {
   const layer = parseLayer(tags.layer);
   const tunnel = structureTag(tags.tunnel);

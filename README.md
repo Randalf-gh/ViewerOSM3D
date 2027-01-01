@@ -17,7 +17,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages
 - UV des haies proportionnels à leurs dimensions pour éviter l’étirement des textures
 - Panneaux d’information 3D pour `information=board`
-- Voitures générées sur les parkings avec formes, couleurs et positions variées
+- Voitures générées sur les parkings avec rangées orientées, occupation partielle, formes, couleurs et empreintes contrôlées
 - Clôtures `barrier=fence` avec `fence_type` (`chain_link`, `panel`, `slatted`, `wire`, `concrete`, etc.), matériau, couleur et hauteur
 - Haies `barrier=hedge` volumétriques avec hauteur, largeur et couleur personnalisables
 - Zones d'eau, espaces verts et autres zones
@@ -28,7 +28,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Navigation : zoom et déplacement à vitesse monde constante, sans inertie
 - Rendu PBR : textures procédurales et assets open source Poly Haven pour l’asphalte, l’herbe, les feuilles, les façades et les toits, HDRI, ciel dynamique, environnement et ombres douces
 - Banc 3D glTF open source avec repli sur le modèle procédural
-- Mode piéton (`V`) : vue première personne à 1,8 m, déplacement ASWD/ZQSD contraint aux rues, vitesse réglable de 1 à 50 m/s (10 m/s par défaut), souris pour le regard et molette pour le zoom
+- Mode piéton (`V`) : vue première personne à 1,8 m, déplacement ASWD/ZQSD libre hors routes avec collisions et glissement le long des bâtiments, vitesse réglable de 1 à 50 m/s (10 m/s par défaut), souris pour le regard et molette pour le zoom
 - Relations `multipolygon` (assemblage des contours extérieurs)
 - Relations `type=building` : les ways de rôle `outline` sont ignorés, les ways de rôle `part` sont affichés comme bâtiments (hauteur, couleur, toit...) avec héritage des tags de la relation, surchargeables par ceux de la partie
 
@@ -57,6 +57,7 @@ Les textures PBR, le HDRI et le modèle du banc sont stockés localement dans `a
 - `src/catalog.js` : catégorisation des tags (routes, zones, POI)
 - `src/road.js` : offsets et jointures des rubans de routes
 - `src/cars.js` : génération déterministe des voitures de parkings
+- `src/collisions.js` : collisions piéton et glissement le long des bâtiments
 - `src/barriers.js` : paramètres des clôtures et haies
 - `src/barrier-geometries.js` : géométries 3D des clôtures et haies
 - `src/buildings.js` : hauteur, couleur et forme des toits

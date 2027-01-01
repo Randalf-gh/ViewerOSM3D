@@ -1,3 +1,5 @@
+import { findFreePosition, resolveBuildingCollisions } from './collisions.js';
+
 export const EYE_HEIGHT = 1.8;
 export const WALK_SPEED = 10;
 export const MIN_WALK_SPEED = 1;
@@ -117,6 +119,7 @@ export function createPedestrianController(camera, domElement) {
   let pitch = 0;
   let position = { x: 0, z: 0 };
   let roads = [];
+  let buildings = [];
   let walkSpeed = WALK_SPEED;
   let looking = false;
   let lastPointer = { x: 0, y: 0 };
@@ -213,10 +216,10 @@ export function createPedestrianController(camera, domElement) {
   }
 
   return {
-    enter({ position: start = { x: 0, z: 0 }, direction = { x: 0, y: 0, z: -1 }, roads: roadData = [] } = {}) {
+    enter({ position: start = { x: 0, z: 0 }, direction = { x: 0, y: 0, z: -1 }, roads: roadData = [], buildings: buildingData = [] } = {}) {
       roads = roadData;
-      const snapped = nearestRoadPoint(start, roads);
-      position = { x: snapped.x, z: snapped.z };
+      buildings = buildingData;
+      position = findFreePosition(start, buildings);
       yaw = Math.hypot(direction.x, direction.z) > 0.001 ? Math.atan2(-direction.x, -direction.z) : 0;
       pitch = 0;
       active = true;
@@ -235,8 +238,12 @@ export function createPedestrianController(camera, domElement) {
       const forward = (keys.has('KeyW') || keys.has('KeyZ') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
       const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('KeyQ') || keys.has('ArrowLeft') ? 1 : 0);
       if (forward !== 0 || strafe !== 0) {
-        const movement = movementDelta(yaw, forward, strafe, walkSpeed * delta);
-        position = constrainToRoads({ x: position.x + movement.x, z: position.z + movement.z }, roads);
+        const distance = walkSpeed * delta;
+        const steps = Math.max(1, Math.ceil(distance / 0.25));
+        const movement = movementDelta(yaw, forward, strafe, distance / steps);
+        for (let index = 0; index < steps; index++) {
+          position = resolveBuildingCollisions(position, { x: position.x + movement.x, z: position.z + movement.z }, buildings);
+        }
       }
       camera.position.set(position.x, EYE_HEIGHT, position.z);
       applyRotation();
@@ -246,6 +253,9 @@ export function createPedestrianController(camera, domElement) {
     },
     setRoads(value) {
       roads = value;
+    },
+    setBuildings(value) {
+      buildings = value;
     },
     isActive() {
       return active;

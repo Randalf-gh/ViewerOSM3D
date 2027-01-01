@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { isEvergreenTree, treeHeight } from './trees.js';
 import { poiColour } from './catalog.js';
 import { CAR_SHAPES } from './cars.js';
@@ -145,23 +146,68 @@ function createBench(poi = {}) {
   return group;
 }
 
+function mergeCarMeshes(group) {
+  group.updateMatrixWorld(true);
+  const parts = new Map();
+  for (const child of group.children) {
+    if (!child.isMesh) continue;
+    const geometry = child.geometry.clone();
+    geometry.applyMatrix4(child.matrix);
+    if (!parts.has(child.material.uuid)) parts.set(child.material.uuid, { material: child.material, geometries: [] });
+    parts.get(child.material.uuid).geometries.push(geometry);
+  }
+  const mergedParts = [];
+  for (const { material, geometries } of parts.values()) {
+    const merged = mergeGeometries(geometries, false);
+    geometries.forEach((geometry) => geometry.dispose());
+    if (!merged) {
+      mergedParts.forEach((part) => part.geometry.dispose());
+      return group;
+    }
+    mergedParts.push({ geometry: merged, material });
+  }
+  for (const child of [...group.children]) {
+    group.remove(child);
+    if (child.geometry) child.geometry.dispose();
+  }
+  for (const part of mergedParts) group.add(new THREE.Mesh(part.geometry, part.material));
+  return group;
+}
+
 function createCar(poi = {}) {
   const group = new THREE.Group();
   const shape = CAR_SHAPES[poi.shape] || CAR_SHAPES.sedan;
   const { length, width, height, cabin } = shape;
   const body = carBodyMaterial(poi.color);
+  const van = shape === CAR_SHAPES.van;
+  addMesh(group, new THREE.BoxGeometry(width * 0.94, 0.14, length * 0.94), materials.dark, 0, 0.25, 0);
   addMesh(group, new THREE.BoxGeometry(width, height * 0.45, length), body, 0, height * 0.42, 0);
+  const hoodLength = length * (van ? 0.16 : 0.24);
+  const trunkLength = length * (van ? 0.12 : 0.2);
+  addMesh(group, new THREE.BoxGeometry(width * 0.94, height * 0.16, hoodLength), body, 0, height * 0.58, length * 0.34);
+  addMesh(group, new THREE.BoxGeometry(width * 0.94, height * 0.14, trunkLength), body, 0, height * 0.56, -length * 0.37);
   const cabinHeight = height * cabin;
-  addMesh(group, new THREE.BoxGeometry(width * 0.78, cabinHeight, length * 0.48), materials.glass, 0, height * 0.45 + cabinHeight / 2, -length * 0.05);
-  addMesh(group, new THREE.BoxGeometry(width * 0.82, 0.08, length * 0.5), body, 0, height * 0.45 + cabinHeight + 0.04, -length * 0.05);
+  const cabinLength = length * (van ? 0.62 : 0.48);
+  const cabinZ = -length * 0.04;
+  addMesh(group, new THREE.BoxGeometry(width * 0.76, cabinHeight, cabinLength), materials.glass, 0, height * 0.45 + cabinHeight / 2, cabinZ);
+  addMesh(group, new THREE.BoxGeometry(width * 0.8, 0.08, cabinLength * 1.04), body, 0, height * 0.45 + cabinHeight + 0.04, cabinZ);
+  for (const x of [-width * 0.36, width * 0.36]) {
+    for (const z of [cabinZ - cabinLength * 0.42, cabinZ + cabinLength * 0.42]) {
+      addMesh(group, new THREE.BoxGeometry(0.08, cabinHeight, 0.08), body, x, height * 0.45 + cabinHeight / 2, z);
+    }
+  }
   for (const x of [-width / 2, width / 2]) {
     for (const z of [-length * 0.3, length * 0.3]) {
-      addMesh(group, new THREE.CylinderGeometry(0.32, 0.32, 0.18, 10), materials.dark, x, 0.32, z, Math.PI / 2);
+      addMesh(group, new THREE.CylinderGeometry(0.32, 0.32, 0.18, 12), materials.dark, x, 0.32, z, Math.PI / 2);
+      addMesh(group, new THREE.CylinderGeometry(0.16, 0.16, 0.19, 10), materials.metal, x + Math.sign(x) * 0.01, 0.32, z, Math.PI / 2);
     }
+    addMesh(group, new THREE.BoxGeometry(0.18, 0.1, 0.22), body, x * 1.08, height * 0.72, length * 0.12);
     addMesh(group, new THREE.BoxGeometry(0.28, 0.16, 0.06), materials.lamp, x * 0.6, 0.55, length / 2 + 0.03);
     addMesh(group, new THREE.BoxGeometry(0.24, 0.14, 0.06), materials.red, x * 0.6, 0.55, -length / 2 - 0.03);
   }
-  return group;
+  addMesh(group, new THREE.BoxGeometry(width * 0.96, 0.16, 0.12), materials.dark, 0, 0.35, length / 2);
+  addMesh(group, new THREE.BoxGeometry(width * 0.96, 0.16, 0.12), materials.dark, 0, 0.35, -length / 2);
+  return mergeCarMeshes(group);
 }
 
 function createInformationBoard(poi = {}) {

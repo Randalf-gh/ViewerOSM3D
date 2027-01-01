@@ -32,6 +32,7 @@ export function createViewer(container, assets = {}) {
   const navigation = createConstantSpeedNavigation(controls, camera, renderer.domElement);
   const popup = createPoiPopup(document.getElementById('poi-popup'), camera, renderer.domElement);
   let currentRoads = [];
+  let currentBuildings = [];
   let pedestrianActive = false;
   let orbitState = null;
   const pedestrian = createPedestrianController(camera, renderer.domElement);
@@ -125,6 +126,7 @@ export function createViewer(container, assets = {}) {
         position: controls.target,
         direction: camera.getWorldDirection(new THREE.Vector3()),
         roads: currentRoads,
+        buildings: currentBuildings,
       });
       pedestrianActive = true;
     } else {
@@ -314,6 +316,7 @@ export function createViewer(container, assets = {}) {
   function setData(data) {
     if (pedestrianActive) setPedestrianMode(false);
     currentRoads = data.roads;
+    currentBuildings = data.buildings;
     clearContent();
     addMerged(data.other.map((pts) => flatGeometry(pts, 0.05)), materials.other, false);
     addMerged(data.green.map((pts) => flatGeometry(pts, 0.1)), materials.green, false);

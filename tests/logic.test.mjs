@@ -6,7 +6,7 @@ import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeigh
 import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { fenceSpec, hedgeSpec } from '../src/barriers.js';
-import { ribbonSegments } from '../src/road.js';
+import { ribbonSegments, connectRoadIntersections } from '../src/road.js';
 import { generateCars, carFits, CAR_SHAPES } from '../src/cars.js';
 import { isPositionBlocked, resolveBuildingCollisions, findFreePosition } from '../src/collisions.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
@@ -50,6 +50,25 @@ test('ribbonSegments partage les points aux virages et ignore les doublons', () 
   assert.deepEqual(segments[0].b.left, { x: 8, z: 2 });
   assert.deepEqual(segments[0].b.right, { x: 12, z: -2 });
   assert.deepEqual(ribbonSegments([{ x: 0, z: 0 }, { x: 0, z: 0 }], 2), []);
+});
+
+test('connectRoadIntersections partage les points aux croisements', () => {
+  const horizontal = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }] };
+  const vertical = { points: [{ x: 5, z: -5 }, { x: 5, z: 5 }] };
+  const connected = connectRoadIntersections([horizontal, vertical]);
+  const horizontalIntersection = connected[0].points.find((point) => point.x === 5 && point.z === 0);
+  const verticalIntersection = connected[1].points.find((point) => point.x === 5 && point.z === 0);
+  assert.ok(horizontalIntersection);
+  assert.strictEqual(horizontalIntersection, verticalIntersection);
+  assert.equal(connected[0].points.length, 3);
+  assert.equal(connected[1].points.length, 3);
+
+  const first = { points: [{ x: 0, z: 0 }, { x: 5, z: 0 }] };
+  const second = { points: [{ x: 5, z: 0 }, { x: 5, z: 5 }] };
+  const endpoints = connectRoadIntersections([first, second]);
+  assert.strictEqual(endpoints[0].points[1], endpoints[1].points[0]);
+  assert.equal(endpoints[0].points.length, 2);
+  assert.equal(endpoints[1].points.length, 2);
 });
 
 test('generateCars place des voitures déterministes et variées dans un parking', () => {

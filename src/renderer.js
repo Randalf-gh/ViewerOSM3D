@@ -93,7 +93,7 @@ export function createViewer(container, assets = {}) {
     other: createSurfaceMaterial(renderer, 'default', { color: 0x616b76, roughness: 0.95, side: THREE.DoubleSide }, textures.grass),
     green: createSurfaceMaterial(renderer, 'grass', { color: 0x43a047, roughness: 0.95, side: THREE.DoubleSide }, textures.grass),
     water: createSurfaceMaterial(renderer, 'water', { color: 0x1e88e5, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
-    road: createSurfaceMaterial(renderer, 'asphalt', { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }, textures.asphalt),
+    road: createSurfaceMaterial(renderer, 'asphalt', { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, depthWrite: false }, textures.asphalt),
     fence: createSurfaceMaterial(renderer, 'default', { vertexColors: true, roughness: 0.8, metalness: 0.15 }),
     hedge: createSurfaceMaterial(renderer, 'grass', { vertexColors: true, roughness: 0.95 }, textures.leaves),
     building: createSurfaceMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.92, side: THREE.DoubleSide, repeat: 0.1, normalScale: new THREE.Vector2(0.08, 0.08) }, textures.facade),
@@ -260,12 +260,13 @@ export function createViewer(container, assets = {}) {
     return { walls: wallGeometries, roofs: roofGeometries };
   }
 
-  function addMerged(geometries, material, castShadow = true) {
+  function addMerged(geometries, material, castShadow = true, renderOrder = 0) {
     if (geometries.length === 0) return;
     const merged = mergeGeometries(geometries);
     geometries.forEach((g) => g.dispose());
     if (merged) {
       const mesh = new THREE.Mesh(merged, material);
+      mesh.renderOrder = renderOrder;
       mesh.castShadow = castShadow;
       mesh.receiveShadow = true;
       content.add(mesh);
@@ -325,7 +326,7 @@ export function createViewer(container, assets = {}) {
       ...data.roads.map((r) => ribbonGeometry(r.points, r.style, 0.3)),
       ...data.rails.map((r) => ribbonGeometry(r.points, r.style, 0.25)),
     ];
-    addMerged(roadGeos, materials.road, false);
+    addMerged(roadGeos, materials.road, false, 1);
     addMerged(fenceGeometries(data.fences), materials.fence);
     addMerged(hedgeGeometries(data.hedges), materials.hedge);
     const buildingParts = buildingGeometries(data.buildings);

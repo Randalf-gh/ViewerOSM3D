@@ -7,7 +7,6 @@ export const CAR_SHAPES = {
 
 export const CAR_COLORS = [0xd32f2f, 0x1565c0, 0xf9a825, 0x455a64, 0xeceff1, 0x2e7d32, 0x6a1b9a];
 
-const ROTATIONS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const SHAPES = Object.keys(CAR_SHAPES);
 
 function hashSeed(value) {
@@ -72,15 +71,75 @@ function bounds(points) {
   }), { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
 }
 
-function findPosition(points, box, random, placed, margin) {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const x = box.minX + random() * (box.maxX - box.minX);
-    const z = box.minZ + random() * (box.maxZ - box.minZ);
-    if (!pointInPolygon(x, z, points) || distanceToEdges(x, z, points) < margin) continue;
-    if (placed.some((point) => Math.hypot(point.x - x, point.z - z) < 3.5)) continue;
-    return { x, z };
+function inwardNormal(a, b, points) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 1e-6) return null;
+  const normal = { x: -dz / length, z: dx / length };
+  const midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  let best = null;
+  for (const candidate of [normal, { x: -normal.x, z: -normal.z }]) {
+    const x = midpoint.x + candidate.x * 2.5;
+    const z = midpoint.z + candidate.z * 2.5;
+    if (!pointInPolygon(x, z, points)) continue;
+    const clearance = distanceToEdges(x, z, points);
+    if (!best || clearance > best.clearance) best = { ...candidate, clearance };
   }
-  return null;
+  return best ? { x: best.x, z: best.z } : null;
+}
+
+export function carFits(x, z, rotation, shape, points) {
+  const cosine = Math.cos(rotation);
+  const sine = Math.sin(rotation);
+  const corners = [
+    [-shape.width / 2, -shape.length / 2],
+    [shape.width / 2, -shape.length / 2],
+    [shape.width / 2, shape.length / 2],
+    [-shape.width / 2, shape.length / 2],
+  ];
+  return corners.every(([localX, localZ]) => {
+    const worldX = x + localX * cosine + localZ * sine;
+    const worldZ = z - localX * sine + localZ * cosine;
+    return pointInPolygon(worldX, worldZ, points) && distanceToEdges(worldX, worldZ, points) >= 0.25;
+  });
+}
+
+function rowCandidates(points, shapeOffset) {
+  const candidates = [];
+  let serial = 0;
+  for (let index = 0; index < points.length; index++) {
+    const a = points[index];
+    const b = points[(index + 1) % points.length];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const length = Math.hypot(dx, dz);
+    if (length < 7) continue;
+    const inward = inwardNormal(a, b, points);
+    if (!inward) continue;
+    const outward = { x: -inward.x, z: -inward.z };
+    const rotation = Math.atan2(outward.x, outward.z);
+    const direction = { x: dx / length, z: dz / length };
+    for (let distance = 2.5; distance <= length - 2.5; distance += 2.6) {
+      const shapeName = SHAPES[(shapeOffset + serial) % SHAPES.length];
+      serial++;
+      const shape = CAR_SHAPES[shapeName];
+      const offset = shape.length / 2 + 0.35;
+      const x = a.x + direction.x * distance + inward.x * offset;
+      const z = a.z + direction.z * distance + inward.z * offset;
+      if (!carFits(x, z, rotation, shape, points)) continue;
+      candidates.push({ x, z, rotation, shape: shapeName });
+    }
+  }
+  return candidates;
+}
+
+function shuffle(values, random) {
+  for (let index = values.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [values[index], values[other]] = [values[other], values[index]];
+  }
+  return values;
 }
 
 function colourTag(color) {
@@ -98,29 +157,33 @@ export function generateCars(areas = []) {
     if (box.maxX - box.minX < 4 || box.maxZ - box.minZ < 4) return;
     const seed = hashSeed(`${areaIndex}:${points.map((point) => `${point.x.toFixed(2)},${point.z.toFixed(2)}`).join(';')}`);
     const random = randomFrom(seed);
-    const maximum = Math.max(1, Math.min(12, Math.floor(areaSize / 50)));
-    const count = 1 + Math.floor(random() * maximum);
     const shapeOffset = Math.floor(random() * SHAPES.length);
     const colorOffset = Math.floor(random() * CAR_COLORS.length);
+    const candidates = shuffle(rowCandidates(points, shapeOffset), random);
+    if (candidates.length === 0) return;
+    const maximum = Math.max(1, Math.min(12, Math.floor(areaSize / 50)));
+    const occupancy = 0.45 + random() * 0.35;
+    const target = Math.min(maximum, Math.max(1, Math.floor(candidates.length * occupancy)));
     const placed = [];
-    for (let index = 0; index < count; index++) {
-      const position = findPosition(points, box, random, placed, 2) || findPosition(points, box, random, placed, 0.5);
-      if (!position) continue;
-      placed.push(position);
-      const shape = SHAPES[(shapeOffset + index) % SHAPES.length];
-      const color = CAR_COLORS[(colorOffset + index * 3) % CAR_COLORS.length];
+    let selected = 0;
+    for (const candidate of candidates) {
+      if (selected >= target) break;
+      if (placed.some((point) => Math.hypot(point.x - candidate.x, point.z - candidate.z) < 2.4)) continue;
+      const color = CAR_COLORS[(colorOffset + selected * 3) % CAR_COLORS.length];
       cars.push({
         model: 'car',
         type: 'amenity',
         value: 'car',
         name: 'Voiture générée',
-        shape,
+        shape: candidate.shape,
         color,
-        x: position.x,
-        z: position.z,
-        rotation: ROTATIONS[Math.floor(random() * ROTATIONS.length)],
-        tags: { amenity: 'parking', generated: 'car', shape, colour: colourTag(color) },
+        x: candidate.x,
+        z: candidate.z,
+        rotation: candidate.rotation,
+        tags: { amenity: 'parking', generated: 'car', parking: 'perpendicular', shape: candidate.shape, colour: colourTag(color) },
       });
+      placed.push(candidate);
+      selected++;
     }
   });
   return cars;

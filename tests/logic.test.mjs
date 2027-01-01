@@ -7,7 +7,8 @@ import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { fenceSpec, hedgeSpec } from '../src/barriers.js';
 import { ribbonSegments } from '../src/road.js';
-import { generateCars } from '../src/cars.js';
+import { generateCars, carFits, CAR_SHAPES } from '../src/cars.js';
+import { isPositionBlocked, resolveBuildingCollisions, findFreePosition } from '../src/collisions.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
@@ -57,8 +58,12 @@ test('generateCars place des voitures déterministes et variées dans un parking
   assert.deepEqual(generateCars([area]), first);
   assert.ok(first.length > 1);
   assert.ok(first.every((car) => car.model === 'car' && car.x >= 0 && car.x <= 40 && car.z >= 0 && car.z <= 40));
+  assert.ok(first.every((car) => carFits(car.x, car.z, car.rotation, CAR_SHAPES[car.shape], area.points)));
   assert.ok(new Set(first.map((car) => car.shape)).size > 1);
   assert.ok(new Set(first.map((car) => car.color)).size > 1);
+  assert.ok(first.every((car) => car.tags.parking === 'perpendicular'));
+  assert.ok(first.every((car) => [0, Math.PI / 2, Math.PI, -Math.PI / 2].some((rotation) => Math.abs(car.rotation - rotation) < 1e-9)));
+  assert.ok(first.every((car, index) => first.slice(0, index).every((other) => Math.hypot(car.x - other.x, car.z - other.z) >= 2.4)));
 });
 
 test('barrières : types, matériaux, hauteur et largeur', () => {
@@ -227,6 +232,17 @@ test('piéton : déplacement contraint à l’emprise des rues', () => {
   assert.deepEqual(constrainToRoads({ x: 5, z: 3 }, []), { x: 5, z: 3 });
 });
 
+test('piéton : collisions avec les bâtiments et glissement le long des murs', () => {
+  const building = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }, { x: 0, z: 10 }] };
+  assert.equal(isPositionBlocked({ x: 5, z: 5 }, [building]), true);
+  assert.equal(isPositionBlocked({ x: 5, z: -1 }, [building]), false);
+  assert.equal(isPositionBlocked({ x: 5, z: -0.2 }, [building]), true);
+  assert.deepEqual(resolveBuildingCollisions({ x: 5, z: -1 }, { x: 5, z: 1 }, [building]), { x: 5, z: -1 });
+  assert.deepEqual(resolveBuildingCollisions({ x: -1, z: 5 }, { x: 1, z: 6 }, [building]), { x: -1, z: 6 });
+  const free = findFreePosition({ x: 5, z: 5 }, [building]);
+  assert.equal(isPositionBlocked(free, [building]), false);
+});
+
 test('piéton : contrôleur, marche, regard et sortie', () => {
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
@@ -269,7 +285,8 @@ test('piéton : contrôleur, marche, regard et sortie', () => {
   };
   const controller = createPedestrianController(camera, domElement);
   try {
-    controller.enter({ position: { x: 0, z: 0 }, direction: { x: 0, y: 0, z: -1 }, roads: [] });
+    controller.enter({ position: { x: 0, z: 0 }, direction: { x: 0, y: 0, z: -1 }, roads: [{ points: [{ x: 0, z: 10 }, { x: 10, z: 10 }] }] });
+    assert.equal(camera.position.z, 0);
     assert.equal(controller.isActive(), true);
     assert.equal(camera.position.y, EYE_HEIGHT);
     assert.equal(camera.fov, PEDESTRIAN_FOV);
@@ -292,6 +309,12 @@ test('piéton : contrôleur, marche, regard et sortie', () => {
     const fov = camera.fov;
     dispatch(domListeners, 'wheel', { deltaY: -100, preventDefault() {} });
     assert.equal(camera.fov, fov - 2);
+    const building = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }, { x: 0, z: 10 }] };
+    controller.enter({ position: { x: 5, z: -1 }, direction: { x: 0, y: 0, z: 1 }, buildings: [building] });
+    dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
+    controller.update(1);
+    assert.ok(camera.position.z <= -0.35);
+    dispatch(windowListeners, 'keyup', { code: 'KeyW' });
     controller.exit();
     assert.equal(controller.isActive(), false);
   } finally {

@@ -11,7 +11,8 @@ export function findClosestPoi(pois, camera, rect, x, y, radius = HOVER_RADIUS) 
   let closestDistance = radius;
   camera.updateMatrixWorld();
   for (const poi of pois) {
-    projected.set(poi.x, 15, poi.z).project(camera);
+    const elevation = Number.isFinite(poi.elevation) ? poi.elevation : 0;
+    projected.set(poi.x, 15 + elevation, poi.z).project(camera);
     if (projected.z < -1 || projected.z > 1) continue;
     const screenX = (projected.x * 0.5 + 0.5) * rect.width;
     const screenY = (-projected.y * 0.5 + 0.5) * rect.height;

@@ -15,13 +15,14 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
   - `pyramidal` : pyramide vers un point
 - Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
 - Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages et points d’intersection canonicalisés pour éviter le clignotement
+- Voies multi-niveaux : `tunnel=*` et `bridge=*` (toute valeur sauf `no`) sont identifiables, et `layer` (0 par défaut) place les routes et rails à 4 m par niveau ; les croisements entre niveaux différents ne sont pas fusionnés
 - UV des haies proportionnels à leurs dimensions pour éviter l’étirement des textures
 - Panneaux d’information 3D pour `information=board`
 - Voitures générées sur les parkings avec rangées orientées, occupation partielle, formes, couleurs et empreintes contrôlées
 - Clôtures `barrier=fence` avec `fence_type` (`chain_link`, `panel`, `slatted`, `wire`, `concrete`, etc.), matériau, couleur et hauteur
 - Haies `barrier=hedge` volumétriques avec hauteur, largeur et couleur personnalisables
 - Zones d'eau, espaces verts et autres zones
-- Points d'intérêt (amenity, shop, tourism, leisure, historic...) ; les bancs, arbres, bornes d’incendie, poubelles, lampadaires, bollards et boîtes aux lettres sont représentés par des objets 3D low-poly
+- Points d'intérêt (amenity, shop, tourism, leisure, historic...) ; les bancs, arbres, bornes d’incendie, poubelles, lampadaires, bollards (`barrier=bollard` ou `highway=bollard`) et boîtes aux lettres sont représentés par des objets 3D low-poly. Le bollard rouge et blanc avec clé reproduit l’exemple CC0 de [Florian Edelmann](https://wiki.openstreetmap.org/wiki/File:Traffic_bollard_removable_with_key_on_a_footway.jpg)
 - Les tags `colour` ou `color` adaptent la couleur principale des modèles POI
 - Arbres : sapin conique pour `leaf_cycle=evergreen`, feuillu à couronne arrondie sinon ; hauteur via `height` ou `est_height`
 - Survol ou clic sur un POI (point coloré ou objet 3D) : popup avec tous les tags de l’objet
@@ -56,6 +57,7 @@ Les textures PBR, le HDRI et le modèle du banc sont stockés localement dans `a
 - `src/parser.js` : parsing XML `.osm`
 - `src/catalog.js` : catégorisation des tags (routes, zones, POI)
 - `src/road.js` : offsets et jointures des rubans de routes
+- `src/levels.js` : tags `layer`, `tunnel` et `bridge`, et altitude des voies
 - `src/cars.js` : génération déterministe des voitures de parkings
 - `src/collisions.js` : collisions piéton et glissement le long des bâtiments
 - `src/barriers.js` : paramètres des clôtures et haies

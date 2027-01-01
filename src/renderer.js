@@ -11,6 +11,7 @@ import { createSurfaceMaterial } from './materials.js';
 import { fenceGeometries, hedgeGeometries } from './barrier-geometries.js';
 import { splitExtrusion } from './extrusion.js';
 import { ribbonSegments } from './road.js';
+import { LAYER_HEIGHT, parseLayer } from './levels.js';
 
 export function createViewer(container, assets = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -275,6 +276,22 @@ export function createViewer(container, assets = {}) {
     }
   }
 
+  function addRibbonLevels(items, material, baseY, renderOrder) {
+    const groups = new Map();
+    for (const item of items) {
+      const layer = parseLayer(item.layer);
+      if (!groups.has(layer)) groups.set(layer, []);
+      groups.get(layer).push(item);
+    }
+    for (const [layer, group] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
+      const geometries = group.map((item) => {
+        const elevation = Number.isFinite(item.elevation) ? item.elevation : layer * LAYER_HEIGHT;
+        return ribbonGeometry(item.points, item.style, baseY + elevation);
+      });
+      addMerged(geometries, material, false, renderOrder + layer);
+    }
+  }
+
   function poiTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
@@ -324,10 +341,8 @@ export function createViewer(container, assets = {}) {
     addMerged(data.other.map((pts) => flatGeometry(pts, 0.05)), materials.other, false);
     addMerged(data.green.map((pts) => flatGeometry(pts, 0.1)), materials.green, false);
     addMerged(data.water.map((pts) => flatGeometry(pts, 0.15)), materials.water, false);
-    const roadGeos = data.roads.map((r) => ribbonGeometry(r.points, r.style, 0.3));
-    const railGeos = data.rails.map((r) => ribbonGeometry(r.points, r.style, 0.25));
-    addMerged(railGeos, materials.rail, false);
-    addMerged(roadGeos, materials.road, false, 1);
+    addRibbonLevels(data.rails, materials.rail, 0.25, 0);
+    addRibbonLevels(data.roads, materials.road, 0.3, 1);
     addMerged(fenceGeometries(data.fences), materials.fence);
     addMerged(hedgeGeometries(data.hedges), materials.hedge);
     const buildingParts = buildingGeometries(data.buildings);
@@ -338,7 +353,8 @@ export function createViewer(container, assets = {}) {
     for (const poi of data.pois) {
       const object = poi.model ? createPoiObject(poi, assets) : null;
       if (object) {
-        object.position.set(poi.x, 0, poi.z);
+        const elevation = Number.isFinite(poi.elevation) ? poi.elevation : 0;
+        object.position.set(poi.x, elevation, poi.z);
         object.userData.poi = poi;
         object.traverse((child) => {
           if (child.isMesh) {
@@ -370,7 +386,7 @@ export function createViewer(container, assets = {}) {
     popup.setPois(pointPois, modelObjects);
     if (pointPois.length > 0) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pointPois.flatMap((p) => [p.x, 15, p.z]), 3));
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pointPois.flatMap((p) => [p.x, 15 + (Number.isFinite(p.elevation) ? p.elevation : 0), p.z]), 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(pointPois.flatMap((p) => {
         const c = new THREE.Color(p.color);
         return [c.r, c.g, c.b];

@@ -1,3 +1,5 @@
+import { parseLayer } from './levels.js';
+
 function segmentNormal(a, b) {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
@@ -116,8 +118,13 @@ function boxesIntersect(a, b) {
     && a.maxZ >= b.minZ - INTERSECTION_EPSILON && a.minZ <= b.maxZ + INTERSECTION_EPSILON;
 }
 
-function appendPoint(points, point, canonical) {
-  const shared = canonical.get(pointKey(point)) || point;
+function roadLayer(road) {
+  return parseLayer(road.layer);
+}
+
+function appendPoint(points, point, canonical, layer = 0) {
+  const key = `${layer}:${pointKey(point)}`;
+  const shared = canonical.get(key) || point;
   if (points.length > 0 && Math.hypot(points[points.length - 1].x - shared.x, points[points.length - 1].z - shared.z) <= INTERSECTION_EPSILON) {
     points[points.length - 1] = shared;
   } else {
@@ -133,6 +140,7 @@ export function connectRoadIntersections(roads) {
   let found = false;
   for (let first = 0; first < roads.length; first++) {
     for (let second = first + 1; second < roads.length; second++) {
+      if (roadLayer(roads[first]) !== roadLayer(roads[second])) continue;
       if (!boxesIntersect(boxes[first], boxes[second])) continue;
       const aPoints = roads[first].points;
       const bPoints = roads[second].points;
@@ -140,7 +148,7 @@ export function connectRoadIntersections(roads) {
         for (let bIndex = 0; bIndex < bPoints.length - 1; bIndex++) {
           if (!boxesOverlap(aPoints[aIndex], aPoints[aIndex + 1], bPoints[bIndex], bPoints[bIndex + 1])) continue;
           for (const hit of segmentIntersections(aPoints[aIndex], aPoints[aIndex + 1], bPoints[bIndex], bPoints[bIndex + 1])) {
-            const key = pointKey(hit.point);
+            const key = `${roadLayer(roads[first])}:${pointKey(hit.point)}`;
             if (!canonical.has(key)) canonical.set(key, { x: hit.point.x, z: hit.point.z });
             const point = canonical.get(key);
             insertions[first][aIndex].push({ t: hit.t, point });
@@ -153,11 +161,12 @@ export function connectRoadIntersections(roads) {
   }
   if (!found) return roads;
   return roads.map((road, roadIndex) => {
+    const layer = roadLayer(road);
     const points = [road.points[0]];
     for (let index = 0; index < road.points.length - 1; index++) {
       const hits = [...insertions[roadIndex][index]].sort((a, b) => a.t - b.t);
-      for (const hit of hits) appendPoint(points, hit.point, canonical);
-      appendPoint(points, road.points[index + 1], canonical);
+      for (const hit of hits) appendPoint(points, hit.point, canonical, layer);
+      appendPoint(points, road.points[index + 1], canonical, layer);
     }
     return { ...road, points };
   });

@@ -99,6 +99,8 @@ export function createViewer(container, assets = {}) {
     building: createSurfaceMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.92, side: THREE.DoubleSide, repeat: 0.1, normalScale: new THREE.Vector2(0.08, 0.08) }, textures.facade),
     roof: createSurfaceMaterial(renderer, 'roof', { vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }, textures.roof),
   };
+  materials.rail = materials.road.clone();
+  materials.rail.depthWrite = true;
 
   let content = new THREE.Group();
   scene.add(content);
@@ -322,10 +324,9 @@ export function createViewer(container, assets = {}) {
     addMerged(data.other.map((pts) => flatGeometry(pts, 0.05)), materials.other, false);
     addMerged(data.green.map((pts) => flatGeometry(pts, 0.1)), materials.green, false);
     addMerged(data.water.map((pts) => flatGeometry(pts, 0.15)), materials.water, false);
-    const roadGeos = [
-      ...data.roads.map((r) => ribbonGeometry(r.points, r.style, 0.3)),
-      ...data.rails.map((r) => ribbonGeometry(r.points, r.style, 0.25)),
-    ];
+    const roadGeos = data.roads.map((r) => ribbonGeometry(r.points, r.style, 0.3));
+    const railGeos = data.rails.map((r) => ribbonGeometry(r.points, r.style, 0.25));
+    addMerged(railGeos, materials.rail, false);
     addMerged(roadGeos, materials.road, false, 1);
     addMerged(fenceGeometries(data.fences), materials.fence);
     addMerged(hedgeGeometries(data.hedges), materials.hedge);

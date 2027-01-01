@@ -48,7 +48,7 @@ async function loadBench() {
 export async function loadAssets() {
   const loader = new THREE.TextureLoader();
   const [facade, roof, grass, leaves, asphalt, hdr, bench] = await Promise.all([
-    loadTextureSet(loader, 'brick_wall_001', 'diffuse', true),
+    loadTextureSet(loader, 'beige_wall_001', 'diff', true),
     loadTextureSet(loader, 'roof_tiles_14', 'diff', true),
     loadTextureSet(loader, 'grass_ground', 'diff'),
     loadTextureSet(loader, 'forest_leaves_02', 'diffuse'),

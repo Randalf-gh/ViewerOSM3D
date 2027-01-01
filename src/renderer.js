@@ -94,7 +94,7 @@ export function createViewer(container, assets = {}) {
     road: createSurfaceMaterial(renderer, 'asphalt', { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }, textures.asphalt),
     fence: createSurfaceMaterial(renderer, 'default', { vertexColors: true, roughness: 0.8, metalness: 0.15 }),
     hedge: createSurfaceMaterial(renderer, 'grass', { vertexColors: true, roughness: 0.95 }, textures.leaves),
-    building: createSurfaceMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }, textures.facade),
+    building: createSurfaceMaterial(renderer, 'facade', { vertexColors: true, roughness: 0.92, side: THREE.DoubleSide, repeat: 0.1, normalScale: new THREE.Vector2(0.08, 0.08) }, textures.facade),
     roof: createSurfaceMaterial(renderer, 'roof', { vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }, textures.roof),
   };
 

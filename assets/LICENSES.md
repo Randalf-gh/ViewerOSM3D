@@ -4,13 +4,13 @@ Les assets de ce dossier sont publiés par [Poly Haven](https://polyhaven.com/) 
 
 ## Textures PBR
 
-- `brick_wall_001` — Brick Wall 001, Rob Tuytel (processing), Dimitrios Savva (photographie). Source : https://polyhaven.com/a/brick_wall_001
+- `beige_wall_001` — Beige Wall 001, Dimitrios Savva (photographie), Rico Cilliers (processing). Source : https://polyhaven.com/a/beige_wall_001
 - `roof_tiles_14` — Roof Tiles 14, Rob Tuytel. Source : https://polyhaven.com/a/roof_tiles_14
 - `grass_ground` — Grass Ground, Charlotte Baglioni. Source : https://polyhaven.com/a/grass_ground
 - `forest_leaves_02` — Forest Leaves 02, Rob Tuytel. Source : https://polyhaven.com/a/forest_leaves_02
 - `asphalt_02` — Asphalt 02, Rob Tuytel. Source : https://polyhaven.com/a/asphalt_02
 
-Chaque dossier contient les maps diffuse, normale OpenGL (`nor_gl`) et roughness en JPG 1k. Pour `brick_wall_001` et `roof_tiles_14`, une dérivée en niveaux de gris de la map diffuse (`*_gray_1k.jpg`) est également fournie afin de préserver les couleurs `building:color` et `roof:color` des objets OSM.
+Chaque dossier contient les maps diffuse, normale OpenGL (`nor_gl`) et roughness en JPG 1k. Pour `beige_wall_001` et `roof_tiles_14`, une dérivée en niveaux de gris de la map diffuse (`*_gray_1k.jpg`) est également fournie afin de préserver les couleurs `building:color` et `roof:color` des objets OSM. La façade utilise une variante adoucie du plâtre peint, avec un contraste réduit.
 
 ## Environnement
 

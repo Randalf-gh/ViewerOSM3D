@@ -6,7 +6,7 @@ const assetUrl = (path) => new URL(`../assets/${path}`, import.meta.url);
 
 test('assets open source et dépendances glTF présents', () => {
   const textureSets = {
-    brick_wall_001: 'diffuse',
+    beige_wall_001: 'diff',
     roof_tiles_14: 'diff',
     grass_ground: 'diff',
     forest_leaves_02: 'diffuse',
@@ -17,7 +17,7 @@ test('assets open source et dépendances glTF présents', () => {
       assert.ok(existsSync(assetUrl(`textures/${id}/${filename}`)), `Asset manquant: ${id}/${filename}`);
     }
   }
-  for (const id of ['brick_wall_001', 'roof_tiles_14']) {
+  for (const id of ['beige_wall_001', 'roof_tiles_14']) {
     assert.ok(existsSync(assetUrl(`textures/${id}/${id}_gray_1k.jpg`)), `Variante en niveaux de gris manquante: ${id}`);
   }
   assert.ok(existsSync(assetUrl('hdri/kloofendal_48d_partly_cloudy_puresky_1k.hdr')));

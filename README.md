@@ -14,7 +14,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
   - `hipped` / `half-hipped` / `dome` / `onion` etc. : approximation par reduction vers le centroïde
   - `pyramidal` : pyramide vers un point
 - Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
-- Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages
+- Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages et points d’intersection canonicalisés pour éviter le clignotement
 - UV des haies proportionnels à leurs dimensions pour éviter l’étirement des textures
 - Panneaux d’information 3D pour `information=board`
 - Voitures générées sur les parkings avec rangées orientées, occupation partielle, formes, couleurs et empreintes contrôlées

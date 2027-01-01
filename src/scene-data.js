@@ -3,6 +3,7 @@ import { roadStyle, wayCategory, poiInfo, RAIL_STYLE } from './catalog.js';
 import { buildingSpec } from './buildings.js';
 import { fenceSpec, hedgeSpec } from './barriers.js';
 import { generateCars } from './cars.js';
+import { connectRoadIntersections } from './road.js';
 
 export function makeProjector(nodes) {
   let minLat = Infinity;
@@ -136,6 +137,7 @@ export function buildSceneData(osm) {
     const p = project(node.lat, node.lon);
     data.pois.push({ x: p.x, z: p.z, ...info, tags: { ...node.tags } });
   }
+  data.roads = connectRoadIntersections(data.roads);
   data.cars = generateCars(data.parking);
   data.stats = {
     buildings: data.buildings.length,

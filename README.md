@@ -14,7 +14,10 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
   - `hipped` / `half-hipped` / `dome` / `onion` etc. : approximation par reduction vers le centroïde
   - `pyramidal` : pyramide vers un point
 - Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
-- Routes et rails avec largeur et couleur selon leur classe
+- Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages
+- UV des haies proportionnels à leurs dimensions pour éviter l’étirement des textures
+- Panneaux d’information 3D pour `information=board`
+- Voitures générées sur les parkings avec formes, couleurs et positions variées
 - Clôtures `barrier=fence` avec `fence_type` (`chain_link`, `panel`, `slatted`, `wire`, `concrete`, etc.), matériau, couleur et hauteur
 - Haies `barrier=hedge` volumétriques avec hauteur, largeur et couleur personnalisables
 - Zones d'eau, espaces verts et autres zones
@@ -52,6 +55,8 @@ Les textures PBR, le HDRI et le modèle du banc sont stockés localement dans `a
 - `assets/` : assets CC0 et leurs licences
 - `src/parser.js` : parsing XML `.osm`
 - `src/catalog.js` : catégorisation des tags (routes, zones, POI)
+- `src/road.js` : offsets et jointures des rubans de routes
+- `src/cars.js` : génération déterministe des voitures de parkings
 - `src/barriers.js` : paramètres des clôtures et haies
 - `src/barrier-geometries.js` : géométries 3D des clôtures et haies
 - `src/buildings.js` : hauteur, couleur et forme des toits

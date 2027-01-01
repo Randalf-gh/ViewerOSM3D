@@ -2,6 +2,7 @@ import { isClosedWay } from './parser.js';
 import { roadStyle, wayCategory, poiInfo, RAIL_STYLE } from './catalog.js';
 import { buildingSpec } from './buildings.js';
 import { fenceSpec, hedgeSpec } from './barriers.js';
+import { generateCars } from './cars.js';
 
 export function makeProjector(nodes) {
   let minLat = Infinity;
@@ -60,7 +61,7 @@ export function buildSceneData(osm) {
     const n = osm.nodes.get(ref);
     return n ? project(n.lat, n.lon) : null;
   };
-  const data = { buildings: [], roads: [], rails: [], water: [], green: [], other: [], fences: [], hedges: [], pois: [] };
+  const data = { buildings: [], roads: [], rails: [], water: [], green: [], other: [], fences: [], hedges: [], parking: [], cars: [], pois: [] };
   const toPoints = (refs) => {
     const pts = refs.map(pointOf);
     return pts.some((p) => p === null) ? null : pts;
@@ -89,7 +90,11 @@ export function buildSceneData(osm) {
       data.buildings.push({ points: poly, ...buildingSpec(way.tags, poly) });
     } else if (category === 'water') data.water.push(pts.slice(0, -1));
     else if (category === 'green') data.green.push(pts.slice(0, -1));
-    else data.other.push(pts.slice(0, -1));
+    else if (category === 'parking') {
+      const poly = pts.slice(0, -1);
+      data.other.push(poly);
+      data.parking.push({ points: poly, tags: { ...way.tags } });
+    } else data.other.push(pts.slice(0, -1));
   }
   for (const rel of osm.relations) {
     if (rel.tags.type === 'building') {
@@ -119,7 +124,10 @@ export function buildSceneData(osm) {
       if (category === 'building') data.buildings.push({ points: poly, ...buildingSpec(rel.tags, poly) });
       else if (category === 'water') data.water.push(poly);
       else if (category === 'green') data.green.push(poly);
-      else data.other.push(poly);
+      else if (category === 'parking') {
+        data.other.push(poly);
+        data.parking.push({ points: poly, tags: { ...rel.tags } });
+      } else data.other.push(poly);
     }
   }
   for (const node of osm.nodes.values()) {
@@ -128,6 +136,7 @@ export function buildSceneData(osm) {
     const p = project(node.lat, node.lon);
     data.pois.push({ x: p.x, z: p.z, ...info, tags: { ...node.tags } });
   }
+  data.cars = generateCars(data.parking);
   data.stats = {
     buildings: data.buildings.length,
     roads: data.roads.length + data.rails.length,

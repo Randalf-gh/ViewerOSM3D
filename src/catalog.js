@@ -36,6 +36,7 @@ export function wayCategory(tags) {
   if (['park', 'garden', 'nature_reserve'].includes(tags.leisure) || greenLanduse.includes(tags.landuse) || greenNatural.includes(tags.natural)) return 'green';
   if (tags.highway && !NON_ROAD_HIGHWAY.has(tags.highway)) return 'road';
   if (tags.railway && !['no', 'planned', 'construction'].includes(tags.railway)) return 'rail';
+  if (tags.amenity === 'parking' || tags.landuse === 'parking') return 'parking';
   if (tags.landuse || tags.natural || tags.leisure || tags.amenity || tags.boundary || tags.place || tags.military || tags.man_made) return 'area';
   return null;
 }
@@ -43,6 +44,7 @@ export function wayCategory(tags) {
 const POI_MODEL_DEFINITIONS = [
   { model: 'tree', key: 'natural', value: 'tree', color: 0x2e7d32 },
   { model: 'bench', key: 'amenity', value: 'bench', color: 0x8d6e63 },
+  { model: 'informationBoard', key: 'information', value: 'board', color: 0x1565c0 },
   { model: 'postBox', key: 'amenity', value: 'post_box', color: 0x1565c0 },
   { model: 'fireHydrant', key: 'emergency', value: 'fire_hydrant', color: 0xd32f2f },
   { model: 'wasteBasket', key: 'amenity', value: 'waste_basket', color: 0x546e7a },

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isEvergreenTree, treeHeight } from './trees.js';
 import { poiColour } from './catalog.js';
+import { CAR_SHAPES } from './cars.js';
 
 const materials = {
   trunk: new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 1 }),
@@ -9,6 +10,9 @@ const materials = {
   metal: new THREE.MeshStandardMaterial({ color: 0x455a64, roughness: 0.7, metalness: 0.25 }),
   red: new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.7 }),
   postBox: new THREE.MeshStandardMaterial({ color: 0x1565c0, roughness: 0.7 }),
+  board: new THREE.MeshStandardMaterial({ color: 0x1565c0, roughness: 0.7 }),
+  paper: new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.9 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x90caf9, roughness: 0.2, metalness: 0.1 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.8 }),
   lamp: new THREE.MeshStandardMaterial({ color: 0xfff59d, emissive: 0xffd54f, emissiveIntensity: 0.6 }),
 };
@@ -30,6 +34,16 @@ function materialsWithColour(poi, keys) {
     result[key] = colourMaterials.get(cacheKey);
   }
   return result;
+}
+
+const carBodyMaterials = new Map();
+
+function carBodyMaterial(color) {
+  const value = color ?? 0x455a64;
+  if (!carBodyMaterials.has(value)) {
+    carBodyMaterials.set(value, new THREE.MeshStandardMaterial({ color: value, roughness: 0.45, metalness: 0.25 }));
+  }
+  return carBodyMaterials.get(value);
 }
 
 const assetMaterials = new Map();
@@ -131,6 +145,39 @@ function createBench(poi = {}) {
   return group;
 }
 
+function createCar(poi = {}) {
+  const group = new THREE.Group();
+  const shape = CAR_SHAPES[poi.shape] || CAR_SHAPES.sedan;
+  const { length, width, height, cabin } = shape;
+  const body = carBodyMaterial(poi.color);
+  addMesh(group, new THREE.BoxGeometry(width, height * 0.45, length), body, 0, height * 0.42, 0);
+  const cabinHeight = height * cabin;
+  addMesh(group, new THREE.BoxGeometry(width * 0.78, cabinHeight, length * 0.48), materials.glass, 0, height * 0.45 + cabinHeight / 2, -length * 0.05);
+  addMesh(group, new THREE.BoxGeometry(width * 0.82, 0.08, length * 0.5), body, 0, height * 0.45 + cabinHeight + 0.04, -length * 0.05);
+  for (const x of [-width / 2, width / 2]) {
+    for (const z of [-length * 0.3, length * 0.3]) {
+      addMesh(group, new THREE.CylinderGeometry(0.32, 0.32, 0.18, 10), materials.dark, x, 0.32, z, Math.PI / 2);
+    }
+    addMesh(group, new THREE.BoxGeometry(0.28, 0.16, 0.06), materials.lamp, x * 0.6, 0.55, length / 2 + 0.03);
+    addMesh(group, new THREE.BoxGeometry(0.24, 0.14, 0.06), materials.red, x * 0.6, 0.55, -length / 2 - 0.03);
+  }
+  return group;
+}
+
+function createInformationBoard(poi = {}) {
+  const group = new THREE.Group();
+  const mats = materialsWithColour(poi, ['board']);
+  for (const x of [-0.6, 0.6]) {
+    addMesh(group, new THREE.CylinderGeometry(0.07, 0.09, 1.8, 8), mats.wood, x, 0.9, 0);
+  }
+  addMesh(group, new THREE.BoxGeometry(1.5, 1, 0.1), mats.board, 0, 1.35, 0);
+  addMesh(group, new THREE.BoxGeometry(1.25, 0.72, 0.025), materials.paper, 0, 1.35, 0.065);
+  for (let i = 0; i < 3; i++) {
+    addMesh(group, new THREE.BoxGeometry(0.9, 0.035, 0.01), materials.dark, 0, 1.5 - i * 0.18, 0.082);
+  }
+  return group;
+}
+
 function createFireHydrant(poi = {}) {
   const group = new THREE.Group();
   const mats = materialsWithColour(poi, ['red']);
@@ -184,11 +231,13 @@ function createPostBox(poi = {}) {
 const factories = {
   tree: createTree,
   bench: createBench,
+  informationBoard: createInformationBoard,
   fireHydrant: createFireHydrant,
   wasteBasket: createWasteBasket,
   streetLamp: createStreetLamp,
   bollard: createBollard,
   postBox: createPostBox,
+  car: createCar,
 };
 
 export function createPoiObject(poi = {}, assets = {}) {

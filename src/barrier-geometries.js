@@ -16,6 +16,31 @@ function colorGeometry(geometry, color) {
   return geometry;
 }
 
+function setBoxUv(geometry) {
+  const positions = geometry.getAttribute('position');
+  const normals = geometry.getAttribute('normal');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < positions.count; i++) {
+    const nx = Math.abs(normals.getX(i));
+    const ny = Math.abs(normals.getY(i));
+    const nz = Math.abs(normals.getZ(i));
+    let u;
+    let v;
+    if (nx >= ny && nx >= nz) {
+      u = positions.getZ(i);
+      v = positions.getY(i);
+    } else if (ny >= nx && ny >= nz) {
+      u = positions.getX(i);
+      v = positions.getZ(i);
+    } else {
+      u = positions.getX(i);
+      v = positions.getY(i);
+    }
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+}
+
 function beam(a, b, thickness, color) {
   const start = new THREE.Vector3(a.x, a.y ?? 0, a.z);
   const end = new THREE.Vector3(b.x, b.y ?? 0, b.z);
@@ -23,6 +48,7 @@ function beam(a, b, thickness, color) {
   const length = direction.length();
   if (length < 1e-6) return null;
   const geometry = new THREE.BoxGeometry(thickness, length, thickness);
+  setBoxUv(geometry);
   const quaternion = new THREE.Quaternion().setFromUnitVectors(UP, direction.normalize());
   const midpoint = start.clone().add(end).multiplyScalar(0.5);
   geometry.applyMatrix4(new THREE.Matrix4().compose(midpoint, quaternion, SCALE));
@@ -35,6 +61,7 @@ function panelBetween(a, b, bottom, height, thickness, color) {
   const length = Math.hypot(dx, dz);
   if (length < 1e-6 || height <= 0) return null;
   const geometry = new THREE.BoxGeometry(length, height, thickness);
+  setBoxUv(geometry);
   geometry.rotateY(-Math.atan2(dz, dx));
   geometry.translate((a.x + b.x) / 2, bottom + height / 2, (a.z + b.z) / 2);
   return colorGeometry(geometry, color);

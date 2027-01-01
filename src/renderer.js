@@ -10,6 +10,7 @@ import { createPedestrianController, isEditableTarget, WALK_SPEED, MIN_WALK_SPEE
 import { createSurfaceMaterial } from './materials.js';
 import { fenceGeometries, hedgeGeometries } from './barrier-geometries.js';
 import { splitExtrusion } from './extrusion.js';
+import { ribbonSegments } from './road.js';
 
 export function createViewer(container, assets = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
@@ -193,24 +194,15 @@ export function createViewer(container, assets = {}) {
   function ribbonGeometry(points, style, y) {
     const positions = [];
     const colors = [];
-    const half = style.width / 2;
     const color = new THREE.Color(style.color);
-    for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i];
-      const b = points[i + 1];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const len = Math.hypot(dx, dz);
-      if (len < 1e-6) continue;
-      const nx = (-dz / len) * half;
-      const nz = (dx / len) * half;
+    for (const { a, b } of ribbonSegments(points, style.width / 2)) {
       const vertices = [
-        [a.x + nx, y, a.z + nz],
-        [a.x - nx, y, a.z - nz],
-        [b.x + nx, y, b.z + nz],
-        [b.x + nx, y, b.z + nz],
-        [a.x - nx, y, a.z - nz],
-        [b.x - nx, y, b.z - nz],
+        [a.left.x, y, a.left.z],
+        [a.right.x, y, a.right.z],
+        [b.left.x, y, b.left.z],
+        [b.left.x, y, b.left.z],
+        [a.right.x, y, a.right.z],
+        [b.right.x, y, b.right.z],
       ];
       for (const v of vertices) {
         positions.push(v[0], v[1], v[2]);
@@ -354,6 +346,21 @@ export function createViewer(container, assets = {}) {
       } else {
         pointPois.push(poi);
       }
+    }
+    for (const car of data.cars || []) {
+      const object = createPoiObject(car, assets);
+      if (!object) continue;
+      object.position.set(car.x, 0.08, car.z);
+      object.rotation.y = car.rotation || 0;
+      object.userData.poi = car;
+      object.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      modelObjects.push(object);
+      content.add(object);
     }
     popup.setPois(pointPois, modelObjects);
     if (pointPois.length > 0) {

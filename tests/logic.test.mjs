@@ -6,6 +6,8 @@ import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeigh
 import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { fenceSpec, hedgeSpec } from '../src/barriers.js';
+import { ribbonSegments } from '../src/road.js';
+import { generateCars } from '../src/cars.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
@@ -26,6 +28,7 @@ test('wayCategory', () => {
   assert.equal(wayCategory({ highway: 'primary' }), 'road');
   assert.equal(wayCategory({ highway: 'construction' }), null);
   assert.equal(wayCategory({ railway: 'rail' }), 'rail');
+  assert.equal(wayCategory({ amenity: 'parking' }), 'parking');
   assert.equal(wayCategory({ landuse: 'farmland' }), 'area');
   assert.equal(wayCategory({}), null);
 });
@@ -37,6 +40,25 @@ test('roadStyle et poiInfo', () => {
   assert.equal(poiInfo({ shop: 'bakery', name: 'Boulangerie' }).name, 'Boulangerie');
   assert.equal(poiInfo({}), null);
   assert.equal(poiInfo({ building: 'yes' }), null);
+});
+
+test('ribbonSegments partage les points aux virages et ignore les doublons', () => {
+  const segments = ribbonSegments([{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }], 2);
+  assert.equal(segments.length, 2);
+  assert.strictEqual(segments[0].b, segments[1].a);
+  assert.deepEqual(segments[0].b.left, { x: 8, z: 2 });
+  assert.deepEqual(segments[0].b.right, { x: 12, z: -2 });
+  assert.deepEqual(ribbonSegments([{ x: 0, z: 0 }, { x: 0, z: 0 }], 2), []);
+});
+
+test('generateCars place des voitures déterministes et variées dans un parking', () => {
+  const area = { points: [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 40 }, { x: 0, z: 40 }] };
+  const first = generateCars([area]);
+  assert.deepEqual(generateCars([area]), first);
+  assert.ok(first.length > 1);
+  assert.ok(first.every((car) => car.model === 'car' && car.x >= 0 && car.x <= 40 && car.z >= 0 && car.z <= 40));
+  assert.ok(new Set(first.map((car) => car.shape)).size > 1);
+  assert.ok(new Set(first.map((car) => car.color)).size > 1);
 });
 
 test('barrières : types, matériaux, hauteur et largeur', () => {
@@ -54,6 +76,7 @@ test('barrières : types, matériaux, hauteur et largeur', () => {
 test('poiModel reconnaît les éléments courants en 3D', () => {
   assert.equal(poiModel({ natural: 'tree' }).model, 'tree');
   assert.equal(poiModel({ amenity: 'bench' }).model, 'bench');
+  assert.equal(poiModel({ information: 'board' }).model, 'informationBoard');
   assert.equal(poiModel({ amenity: 'post_box' }).model, 'postBox');
   assert.equal(poiModel({ emergency: 'fire_hydrant' }).model, 'fireHydrant');
   assert.equal(poiModel({ amenity: 'waste_basket' }).model, 'wasteBasket');
@@ -62,6 +85,8 @@ test('poiModel reconnaît les éléments courants en 3D', () => {
   assert.equal(poiModel({ amenity: 'cafe' }), null);
   assert.equal(poiInfo({ natural: 'tree' }).model, 'tree');
   assert.equal(poiInfo({ amenity: 'bench' }).model, 'bench');
+  assert.equal(poiInfo({ information: 'board' }).model, 'informationBoard');
+  assert.equal(poiInfo({ tourism: 'information', information: 'board' }).model, 'informationBoard');
   assert.equal(poiInfo({ amenity: 'post_box', colour: 'blue' }).model, 'postBox');
   assert.equal(poiInfo({ amenity: 'cafe' }).model, null);
 });
@@ -501,6 +526,27 @@ test('buildSceneData catégorise et applique couleur et toit', () => {
   assert.ok(data.pois.some((p) => p.model === 'bench'));
   assert.ok(data.pois.some((p) => p.model === 'tree'));
   assert.ok(data.pois.some((p) => p.model === 'fireHydrant'));
+});
+
+test('buildSceneData détecte les parkings, les voitures et les panneaux', () => {
+  const node = (id, lat, lon, tags = {}) => [id, { lat, lon, tags }];
+  const osm = {
+    nodes: new Map([
+      node('1', 48.85, 2.35),
+      node('2', 48.85, 2.351),
+      node('3', 48.851, 2.351),
+      node('4', 48.851, 2.35),
+      node('5', 48.8505, 2.3505, { information: 'board', name: 'Panneau test' }),
+    ]),
+    ways: new Map([['parking', { refs: ['1', '2', '3', '4', '1'], tags: { amenity: 'parking' } }]]),
+    relations: [],
+  };
+  const data = buildSceneData(osm);
+  assert.equal(data.parking.length, 1);
+  assert.equal(data.other.length, 1);
+  assert.ok(data.cars.length > 0);
+  assert.ok(data.cars.every((car) => car.model === 'car'));
+  assert.ok(data.pois.some((poi) => poi.model === 'informationBoard' && poi.name === 'Panneau test'));
 });
 
 test('buildSceneData relations type=building : outline ignoré, parts affichées', () => {

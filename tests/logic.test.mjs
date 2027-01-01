@@ -13,6 +13,7 @@ import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigatio
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
 import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
+import { LAYER_HEIGHT, parseLayer, wayLevel } from '../src/levels.js';
 
 test('isClosedWay', () => {
   assert.equal(isClosedWay(['1', '2', '1']), false);
@@ -43,6 +44,23 @@ test('roadStyle et poiInfo', () => {
   assert.equal(poiInfo({ building: 'yes' }), null);
 });
 
+test('niveaux : layer, tunnels et ponts', () => {
+  assert.equal(LAYER_HEIGHT, 4);
+  assert.equal(parseLayer(undefined), 0);
+  assert.equal(parseLayer('-2'), -2);
+  assert.equal(parseLayer('invalid'), 0);
+  assert.deepEqual(wayLevel({}), { layer: 0, elevation: 0, tunnel: false, bridge: false, structure: null });
+  const tunnel = wayLevel({ tunnel: 'yes', layer: '-1' });
+  assert.equal(tunnel.structure, 'tunnel');
+  assert.equal(tunnel.elevation, -4);
+  assert.equal(wayLevel({ tunnel: 'culvert' }).tunnel, true);
+  assert.equal(wayLevel({ tunnel: 'no' }).tunnel, false);
+  const bridge = wayLevel({ bridge: 'viaduct', layer: '2' });
+  assert.equal(bridge.structure, 'bridge');
+  assert.equal(bridge.elevation, 8);
+  assert.equal(wayLevel({ bridge: 'no' }).bridge, false);
+});
+
 test('ribbonSegments partage les points aux virages et ignore les doublons', () => {
   const segments = ribbonSegments([{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }], 2);
   assert.equal(segments.length, 2);
@@ -69,6 +87,16 @@ test('connectRoadIntersections partage les points aux croisements', () => {
   assert.strictEqual(endpoints[0].points[1], endpoints[1].points[0]);
   assert.equal(endpoints[0].points.length, 2);
   assert.equal(endpoints[1].points.length, 2);
+});
+
+test('connectRoadIntersections ne fusionne pas les voies de niveaux différents', () => {
+  const ground = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], layer: 0, elevation: 0 };
+  const bridge = { points: [{ x: 5, z: -5 }, { x: 5, z: 5 }], layer: 1, elevation: 4 };
+  const connected = connectRoadIntersections([ground, bridge]);
+  assert.equal(connected[0].points.length, 2);
+  assert.equal(connected[1].points.length, 2);
+  assert.equal(connected[0].points.some((point) => point.x === 5 && point.z === 0), false);
+  assert.equal(connected[1].points.some((point) => point.x === 5 && point.z === 0), false);
 });
 
 test('generateCars place des voitures déterministes et variées dans un parking', () => {
@@ -106,6 +134,8 @@ test('poiModel reconnaît les éléments courants en 3D', () => {
   assert.equal(poiModel({ amenity: 'waste_basket' }).model, 'wasteBasket');
   assert.equal(poiModel({ highway: 'street_lamp' }).model, 'streetLamp');
   assert.equal(poiModel({ highway: 'bollard' }).model, 'bollard');
+  assert.equal(poiModel({ barrier: 'bollard' }).model, 'bollard');
+  assert.equal(poiInfo({ barrier: 'bollard' }).type, 'barrier');
   assert.equal(poiModel({ amenity: 'cafe' }), null);
   assert.equal(poiInfo({ natural: 'tree' }).model, 'tree');
   assert.equal(poiInfo({ amenity: 'bench' }).model, 'bench');
@@ -589,6 +619,27 @@ test('buildSceneData détecte les parkings, les voitures et les panneaux', () =>
   assert.ok(data.cars.length > 0);
   assert.ok(data.cars.every((car) => car.model === 'car'));
   assert.ok(data.pois.some((poi) => poi.model === 'informationBoard' && poi.name === 'Panneau test'));
+});
+
+test('buildSceneData conserve les niveaux et reconnaît barrier=bollard', () => {
+  const osm = sampleOsm();
+  osm.nodes.set('bollard', { lat: 48.8505, lon: 2.3525, tags: { barrier: 'bollard', layer: '1' } });
+  osm.ways.set('tunnel', { refs: ['9', '101'], tags: { highway: 'primary', tunnel: 'yes', layer: '-1' } });
+  osm.ways.set('bridge', { refs: ['1', '2'], tags: { highway: 'primary', bridge: 'yes', layer: '2' } });
+  osm.ways.set('rail-bridge', { refs: ['3', '4'], tags: { railway: 'rail', bridge: 'yes', layer: '1' } });
+  const data = buildSceneData(osm);
+  const tunnel = data.roads.find((road) => road.structure === 'tunnel');
+  const bridge = data.roads.find((road) => road.structure === 'bridge');
+  const rail = data.rails.find((road) => road.structure === 'bridge');
+  assert.equal(tunnel.layer, -1);
+  assert.equal(tunnel.elevation, -4);
+  assert.equal(bridge.layer, 2);
+  assert.equal(bridge.elevation, 8);
+  assert.equal(rail.elevation, 4);
+  const bollard = data.pois.find((poi) => poi.model === 'bollard');
+  assert.equal(bollard.type, 'barrier');
+  assert.equal(bollard.elevation, 4);
+  assert.equal(bollard.tags.barrier, 'bollard');
 });
 
 test('buildSceneData relations type=building : outline ignoré, parts affichées', () => {

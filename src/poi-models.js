@@ -256,9 +256,16 @@ function createStreetLamp(poi = {}) {
 
 function createBollard(poi = {}) {
   const group = new THREE.Group();
-  const mats = materialsWithColour(poi, ['metal']);
-  addMesh(group, new THREE.CylinderGeometry(0.12, 0.15, 0.8, 10), mats.metal, 0, 0.4, 0);
-  addMesh(group, new THREE.SphereGeometry(0.12, 8, 6), mats.dark, 0, 0.8, 0);
+  const mats = materialsWithColour(poi, ['red']);
+  addMesh(group, new THREE.CylinderGeometry(0.24, 0.28, 0.12, 12), mats.metal, 0, 0.06, 0);
+  addMesh(group, new THREE.CylinderGeometry(0.15, 0.18, 0.78, 12), mats.red, 0, 0.51, 0);
+  addMesh(group, new THREE.CylinderGeometry(0.155, 0.17, 0.14, 12), materials.paper, 0, 0.36, 0);
+  addMesh(group, new THREE.CylinderGeometry(0.15, 0.16, 0.14, 12), materials.paper, 0, 0.68, 0);
+  addMesh(group, new THREE.CylinderGeometry(0.16, 0.16, 0.08, 12), mats.red, 0, 0.94, 0);
+  addMesh(group, new THREE.SphereGeometry(0.16, 10, 6), mats.red, 0, 0.98, 0);
+  addMesh(group, new THREE.BoxGeometry(0.12, 0.16, 0.08), mats.dark, 0.17, 0.55, 0);
+  addMesh(group, new THREE.TorusGeometry(0.07, 0.018, 6, 12), mats.dark, 0.27, 0.55, 0);
+  addMesh(group, new THREE.BoxGeometry(0.12, 0.025, 0.025), mats.dark, 0.34, 0.55, 0);
   return group;
 }
 

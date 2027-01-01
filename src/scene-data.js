@@ -4,6 +4,7 @@ import { buildingSpec } from './buildings.js';
 import { fenceSpec, hedgeSpec } from './barriers.js';
 import { generateCars } from './cars.js';
 import { connectRoadIntersections } from './road.js';
+import { wayLevel } from './levels.js';
 
 export function makeProjector(nodes) {
   let minLat = Infinity;
@@ -81,10 +82,11 @@ export function buildSceneData(osm) {
     if (category === null) continue;
     const pts = toPoints(way.refs);
     if (pts === null) continue;
+    const level = wayLevel(way.tags);
     if (category === 'fence') data.fences.push({ points: pts, ...fenceSpec(way.tags) });
     else if (category === 'hedge') data.hedges.push({ points: pts, ...hedgeSpec(way.tags) });
-    else if (category === 'road') data.roads.push({ points: pts, style: roadStyle(way.tags.highway) });
-    else if (category === 'rail') data.rails.push({ points: pts, style: RAIL_STYLE });
+    else if (category === 'road') data.roads.push({ points: pts, style: roadStyle(way.tags.highway), ...level });
+    else if (category === 'rail') data.rails.push({ points: pts, style: RAIL_STYLE, ...level });
     else if (!isClosedWay(way.refs)) continue;
     else if (category === 'building') {
       const poly = pts.slice(0, -1);
@@ -135,7 +137,7 @@ export function buildSceneData(osm) {
     const info = poiInfo(node.tags);
     if (info === null) continue;
     const p = project(node.lat, node.lon);
-    data.pois.push({ x: p.x, z: p.z, ...info, tags: { ...node.tags } });
+    data.pois.push({ x: p.x, z: p.z, ...info, ...wayLevel(node.tags), tags: { ...node.tags } });
   }
   data.roads = connectRoadIntersections(data.roads);
   data.cars = generateCars(data.parking);

@@ -49,6 +49,7 @@ const POI_MODEL_DEFINITIONS = [
   { model: 'fireHydrant', key: 'emergency', value: 'fire_hydrant', color: 0xd32f2f },
   { model: 'wasteBasket', key: 'amenity', value: 'waste_basket', color: 0x546e7a },
   { model: 'streetLamp', key: 'highway', value: 'street_lamp', color: 0xffd54f },
+  { model: 'bollard', key: 'barrier', value: 'bollard', color: 0xd32f2f },
   { model: 'bollard', key: 'highway', value: 'bollard', color: 0x90a4ae },
 ];
 

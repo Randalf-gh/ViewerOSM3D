@@ -6,8 +6,25 @@ function halfWidthOf(road) {
   return (Number.isFinite(width) && width > 0 ? width : 5) / 2;
 }
 
+function triangleAreaSquared(a, b, c) {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const abz = b.z - a.z;
+  const acx = c.x - a.x;
+  const acy = c.y - a.y;
+  const acz = c.z - a.z;
+  const x = aby * acz - abz * acy;
+  const y = abz * acx - abx * acz;
+  const z = abx * acy - aby * acx;
+  return x * x + y * y + z * z;
+}
+
 export function quadTriangles(quad) {
-  return [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]];
+  const triangles = [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]];
+  return triangles.filter(([a, b, c]) => {
+    if (Math.abs(a.y - b.y) <= 1e-9 && Math.abs(a.y - c.y) <= 1e-9) return false;
+    return triangleAreaSquared(a, b, c) > 1e-12;
+  }).flat();
 }
 
 function wallSections(roads, baseY, groundY) {

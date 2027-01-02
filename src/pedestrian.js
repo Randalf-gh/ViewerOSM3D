@@ -1,5 +1,7 @@
 import { findFreePosition, resolveBuildingCollisions } from './collisions.js';
-import { elevationOf } from './levels.js';
+import { retainingWallSegments } from './road-walls.js';
+import { resolveTunnelCollisions } from './tunnel-collisions.js';
+import { pointElevation } from './levels.js';
 
 export const EYE_HEIGHT = 1.8;
 export const WALK_SPEED = 10;
@@ -49,15 +51,15 @@ export function clampWalkSpeed(value) {
 function closestPointOnRoad(position, road) {
   let closest = null;
   let closestDistance = Infinity;
-  const consider = (x, z) => {
+  const consider = (x, z, elevation, ramped = false) => {
     const distance = (position.x - x) ** 2 + (position.z - z) ** 2;
     if (distance < closestDistance) {
       closestDistance = distance;
-      closest = { x, z };
+      closest = { x, z, elevation, ramped };
     }
   };
   const points = road.points || [];
-  if (points.length === 1) consider(points[0].x, points[0].z);
+  if (points.length === 1) consider(points[0].x, points[0].z, pointElevation(points[0], road));
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i];
     const b = points[i + 1];
@@ -66,7 +68,9 @@ function closestPointOnRoad(position, road) {
     const lengthSquared = dx * dx + dz * dz;
     if (lengthSquared === 0) continue;
     const t = Math.max(0, Math.min(1, ((position.x - a.x) * dx + (position.z - a.z) * dz) / lengthSquared));
-    consider(a.x + t * dx, a.z + t * dz);
+    const aElevation = pointElevation(a, road);
+    const bElevation = pointElevation(b, road);
+    consider(a.x + t * dx, a.z + t * dz, aElevation + (bElevation - aElevation) * t, Math.abs(aElevation - bElevation) > 1e-9);
   }
   return closest ? { ...closest, distance: closestDistance } : null;
 }
@@ -89,21 +93,35 @@ function roadHalfWidth(road) {
   return (Number.isFinite(width) && width > 0 ? width : 5) / 2;
 }
 
-export function roadElevationAt(position = { x: 0, z: 0 }, roads = [], currentElevation = null) {
+export function roadSurfaceAt(position = { x: 0, z: 0 }, roads = [], currentElevation = null) {
   const hasReference = Number.isFinite(currentElevation);
   let closest = null;
   for (const road of roads) {
     const projection = closestPointOnRoad(position, road);
-    if (!projection || projection.distance > roadHalfWidth(road)) continue;
-    const elevation = elevationOf(road);
+    if (!projection || projection.distance > roadHalfWidth(road) ** 2) continue;
+    const elevation = projection.elevation;
     const verticalDistance = hasReference ? Math.abs(elevation - currentElevation) : 0;
+    const distanceDelta = closest ? projection.distance - closest.distance : 0;
+    const useHorizontal = !hasReference || projection.ramped || closest?.ramped;
     if (!closest
-      || (hasReference && verticalDistance < closest.verticalDistance - 1e-9)
-      || ((!hasReference || Math.abs(verticalDistance - closest.verticalDistance) <= 1e-9) && projection.distance < closest.distance)) {
-      closest = { elevation, distance: projection.distance, verticalDistance };
+      || (useHorizontal && distanceDelta < -1e-6)
+      || (!useHorizontal && verticalDistance < closest.verticalDistance - 1e-9)
+      || (useHorizontal && hasReference && Math.abs(distanceDelta) <= 1e-6 && verticalDistance < closest.verticalDistance - 1e-9)) {
+      closest = { elevation, distance: projection.distance, verticalDistance, ramped: projection.ramped };
     }
   }
-  return closest ? closest.elevation : 0;
+  return closest;
+}
+
+export function roadElevationAt(position = { x: 0, z: 0 }, roads = [], currentElevation = null) {
+  return roadSurfaceAt(position, roads, currentElevation)?.elevation ?? 0;
+}
+
+export function objectElevationAt(position = { x: 0, z: 0 }, roads = [], fallback = 0) {
+  const reference = Number.isFinite(position.elevation) ? position.elevation : fallback;
+  const hasLevelTag = position.tags && Object.prototype.hasOwnProperty.call(position.tags, 'layer');
+  const surface = roadSurfaceAt(position, roads, reference !== 0 || hasLevelTag ? reference : null);
+  return surface ? surface.elevation : reference;
 }
 
 export function constrainToRoads(position, roads = []) {
@@ -138,6 +156,7 @@ export function createPedestrianController(camera, domElement) {
   let position = { x: 0, z: 0 };
   let groundElevation = 0;
   let roads = [];
+  let walls = [];
   let buildings = [];
   let walkSpeed = WALK_SPEED;
   let looking = false;
@@ -237,6 +256,7 @@ export function createPedestrianController(camera, domElement) {
   return {
     enter({ position: start = { x: 0, z: 0 }, direction = { x: 0, y: 0, z: -1 }, roads: roadData = [], buildings: buildingData = [], elevation: initialElevation = null } = {}) {
       roads = roadData;
+      walls = retainingWallSegments(roads, 0.3, 0.05);
       buildings = buildingData;
       position = findFreePosition(start, buildings);
       yaw = Math.hypot(direction.x, direction.z) > 0.001 ? Math.atan2(-direction.x, -direction.z) : 0;
@@ -262,7 +282,14 @@ export function createPedestrianController(camera, domElement) {
         const steps = Math.max(1, Math.ceil(distance / 0.25));
         const movement = movementDelta(yaw, forward, strafe, distance / steps);
         for (let index = 0; index < steps; index++) {
-          position = resolveBuildingCollisions(position, { x: position.x + movement.x, z: position.z + movement.z }, buildings);
+          const proposed = resolveBuildingCollisions(position, { x: position.x + movement.x, z: position.z + movement.z }, buildings);
+          const currentSurface = roadSurfaceAt(position, roads, groundElevation);
+          const proposedSurface = roadSurfaceAt(proposed, roads, groundElevation);
+          position = resolveTunnelCollisions(position, proposed, walls, groundElevation, {
+            currentOnRoad: Boolean(currentSurface),
+            proposedOnRoad: Boolean(proposedSurface),
+            proposedElevation: proposedSurface?.elevation ?? 0,
+          });
           groundElevation = roadElevationAt(position, roads, groundElevation);
         }
       }
@@ -275,6 +302,7 @@ export function createPedestrianController(camera, domElement) {
     },
     setRoads(value) {
       roads = value;
+      walls = retainingWallSegments(roads, 0.3, 0.05);
     },
     setBuildings(value) {
       buildings = value;

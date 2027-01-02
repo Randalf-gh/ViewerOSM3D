@@ -10,22 +10,47 @@ export function quadTriangles(quad) {
   return [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]];
 }
 
-export function retainingWallQuads(roads, baseY = 0.3, groundY = 0) {
-  const quads = [];
+function wallSections(roads, baseY, groundY) {
+  const sections = [];
   for (const road of roads) {
-    const roadY = baseY + elevationOf(road);
-    if (roadY >= groundY) continue;
-    for (const { a, b } of ribbonSegments(road.points || [], halfWidthOf(road))) {
+    const fallbackElevation = elevationOf(road);
+    for (const { a, b, aElevation, bElevation } of ribbonSegments(road.points || [], halfWidthOf(road))) {
+      const aY = baseY + (Number.isFinite(aElevation) ? aElevation : fallbackElevation);
+      const bY = baseY + (Number.isFinite(bElevation) ? bElevation : fallbackElevation);
       for (const side of ['left', 'right']) {
+        if (aY >= groundY && bY >= groundY) continue;
         const aPoint = a[side];
         const bPoint = b[side];
-        const bottomA = { x: aPoint.x, y: roadY, z: aPoint.z };
-        const bottomB = { x: bPoint.x, y: roadY, z: bPoint.z };
-        const topA = { x: aPoint.x, y: groundY, z: aPoint.z };
-        const topB = { x: bPoint.x, y: groundY, z: bPoint.z };
-        quads.push(side === 'left' ? [bottomA, bottomB, topB, topA] : [bottomA, topA, topB, bottomB]);
+        let bottomA = { x: aPoint.x, y: aY, z: aPoint.z };
+        let bottomB = { x: bPoint.x, y: bY, z: bPoint.z };
+        if (aY >= groundY || bY >= groundY) {
+          const t = (groundY - aY) / (bY - aY);
+          const crossing = {
+            x: aPoint.x + (bPoint.x - aPoint.x) * t,
+            z: aPoint.z + (bPoint.z - aPoint.z) * t,
+          };
+          if (aY >= groundY) bottomA = { ...crossing, y: groundY };
+          else bottomB = { ...crossing, y: groundY };
+        }
+        sections.push({ road, side, a: bottomA, b: bottomB });
       }
     }
   }
-  return quads;
+  return sections;
+}
+
+export function retainingWallQuads(roads, baseY = 0.3, groundY = 0) {
+  return wallSections(roads, baseY, groundY).map(({ side, a, b }) => {
+    const topA = { x: a.x, y: groundY, z: a.z };
+    const topB = { x: b.x, y: groundY, z: b.z };
+    return side === 'left' ? [a, b, topB, topA] : [a, topA, topB, b];
+  });
+}
+
+export function retainingWallSegments(roads, baseY = 0.3, groundY = 0) {
+  return wallSections(roads, baseY, groundY).map(({ road, a, b }) => ({
+    road,
+    a: { x: a.x, z: a.z },
+    b: { x: b.x, z: b.z },
+  }));
 }

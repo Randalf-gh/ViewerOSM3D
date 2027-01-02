@@ -7,13 +7,15 @@ import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { fenceSpec, hedgeSpec } from '../src/barriers.js';
 import { ribbonSegments, connectRoadIntersections } from '../src/road.js';
-import { quadTriangles, retainingWallQuads } from '../src/road-walls.js';
+import { connectRoadLevels } from '../src/road-levels.js';
+import { quadTriangles, retainingWallQuads, retainingWallSegments } from '../src/road-walls.js';
+import { resolveTunnelCollisions } from '../src/tunnel-collisions.js';
 import { generateCars, carFits, CAR_SHAPES } from '../src/cars.js';
 import { isPositionBlocked, resolveBuildingCollisions, findFreePosition } from '../src/collisions.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
-import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, roadElevationAt, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
+import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, roadElevationAt, objectElevationAt, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
 import { LAYER_HEIGHT, elevationOf, parseLayer, wayLevel } from '../src/levels.js';
 
 test('isClosedWay', () => {
@@ -63,6 +65,21 @@ test('niveaux : layer, tunnels et ponts', () => {
   assert.equal(wayLevel({ bridge: 'no' }).bridge, false);
 });
 
+test('connectRoadLevels crée une rampe continue et ancre les objets dessus', () => {
+  const ground = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], elevation: 0, style: { width: 4 } };
+  const lower = { points: [{ x: 10, z: 0 }, { x: 30, z: 0 }], elevation: -4, style: { width: 4 } };
+  const roads = connectRoadLevels([ground, lower], 20);
+  assert.equal(roads[1].points[0].elevation, 0);
+  assert.equal(roads[1].points[1].elevation, -4);
+  assert.equal(roadElevationAt({ x: 10, z: 0 }, roads, 0), 0);
+  assert.ok(Math.abs(roadElevationAt({ x: 11, z: 0 }, roads, 0) + 0.2) < 1e-9);
+  assert.equal(roadElevationAt({ x: 20, z: 0 }, roads, -4), -2);
+  assert.equal(roadElevationAt({ x: 30, z: 0 }, roads, -4), -4);
+  assert.equal(objectElevationAt({ x: 20, z: 0 }, roads), -2);
+  assert.ok(Math.abs(objectElevationAt({ x: 11, z: 0 }, roads) + 0.2) < 1e-9);
+  assert.equal(objectElevationAt({ x: 100, z: 100 }, [], -4), -4);
+});
+
 test('ribbonSegments partage les points aux virages et ignore les doublons', () => {
   const segments = ribbonSegments([{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 0 }, { x: 10, z: 10 }], 2);
   assert.equal(segments.length, 2);
@@ -86,6 +103,25 @@ test('retainingWallQuads dessine les murs des routes sous le sol', () => {
     assert.ok(quad.some((point) => point.y === 0.05));
   }
   assert.deepEqual(retainingWallQuads([{ ...road, elevation: 0 }], 0.3, 0.05), []);
+});
+
+test('murs de tunnel : rampe, ancrage et impossibilité de traverser', () => {
+  const ramp = {
+    points: [{ x: 0, z: 0, elevation: 0 }, { x: 10, z: 0, elevation: -4 }],
+    style: { width: 4 },
+    elevation: -4,
+  };
+  const quads = retainingWallQuads([ramp], 0.3, 0.05);
+  assert.equal(quads.length, 2);
+  assert.ok(quads.every((quad) => quad.some((point) => point.y === 0.05)));
+  const road = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], style: { width: 4 }, elevation: -4 };
+  const walls = retainingWallSegments([road], 0.3, 0.05);
+  const current = { x: 5, z: 0 };
+  assert.deepEqual(resolveTunnelCollisions(current, { x: 5, z: 3 }, walls, -4), current);
+  assert.deepEqual(resolveTunnelCollisions(current, { x: 6, z: 0 }, walls, -4), { x: 6, z: 0 });
+  assert.deepEqual(resolveTunnelCollisions(current, { x: 5, z: 3 }, walls, 0), { x: 5, z: 3 });
+  assert.deepEqual(resolveTunnelCollisions(current, { x: 5, z: 3 }, walls, 0, { currentOnRoad: false, proposedOnRoad: false, proposedElevation: -4 }), current);
+  assert.deepEqual(resolveTunnelCollisions(current, { x: 5, z: 3 }, walls, 0, { currentOnRoad: true, proposedOnRoad: true, proposedElevation: 0 }), { x: 5, z: 3 });
 });
 
 test('connectRoadIntersections partage les points aux croisements', () => {
@@ -299,6 +335,9 @@ test('piéton : altitude de route et choix du niveau aux croisements', () => {
   assert.equal(roadElevationAt({ x: 5, z: 0 }, roads, 0), 0);
   assert.equal(roadElevationAt({ x: 5, z: 0 }, roads, -4), -4);
   assert.equal(roadElevationAt({ x: 5, z: 0 }, roads, 4), 4);
+  assert.equal(roadElevationAt({ x: 5.2, z: 0.1 }, roads, -4), -4);
+  assert.equal(roadElevationAt({ x: 5.2, z: 0.1 }, roads, 4), 4);
+  assert.equal(objectElevationAt({ x: 5, z: 2 }, roads), -4);
   assert.equal(roadElevationAt({ x: 5, z: 0 }, [roads[1]]), -4);
   assert.equal(roadElevationAt({ x: 20, z: 20 }, roads, -4), 0);
 });
@@ -403,6 +442,23 @@ test('piéton : contrôleur, marche, regard et sortie', () => {
     controller.update(0.25);
     assert.ok(camera.position.x > 5);
     assert.equal(camera.position.y, EYE_HEIGHT - 4);
+    dispatch(windowListeners, 'keyup', { code: 'KeyW' });
+    dispatch(windowListeners, 'keydown', { code: 'KeyD', target: null, preventDefault() {} });
+    controller.update(0.5);
+    assert.ok(camera.position.z < 2);
+    dispatch(windowListeners, 'keyup', { code: 'KeyD' });
+    const rampRoad = {
+      points: [{ x: 0, z: 0, elevation: 0 }, { x: 20, z: 0, elevation: -4 }],
+      style: { width: 4 },
+      elevation: -4,
+    };
+    controller.enter({ position: { x: 0, z: 0 }, direction: { x: 1, y: 0, z: 0 }, roads: [rampRoad] });
+    assert.equal(camera.position.y, EYE_HEIGHT);
+    dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
+    controller.update(0.5);
+    assert.ok(Math.abs(camera.position.y - (EYE_HEIGHT - 1)) < 1e-9);
+    controller.update(0.5);
+    assert.ok(Math.abs(camera.position.y - (EYE_HEIGHT - 2)) < 1e-9);
     dispatch(windowListeners, 'keyup', { code: 'KeyW' });
     controller.exit();
     assert.equal(controller.isActive(), false);

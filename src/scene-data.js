@@ -4,6 +4,7 @@ import { buildingSpec } from './buildings.js';
 import { fenceSpec, hedgeSpec } from './barriers.js';
 import { generateCars } from './cars.js';
 import { connectRoadIntersections } from './road.js';
+import { connectRoadLevels } from './road-levels.js';
 import { wayLevel } from './levels.js';
 
 export function makeProjector(nodes) {
@@ -140,6 +141,10 @@ export function buildSceneData(osm) {
     data.pois.push({ x: p.x, z: p.z, ...info, ...wayLevel(node.tags), tags: { ...node.tags } });
   }
   data.roads = connectRoadIntersections(data.roads);
+  const roadCount = data.roads.length;
+  const leveledWays = connectRoadLevels([...data.roads, ...data.rails]);
+  data.roads = leveledWays.slice(0, roadCount);
+  data.rails = leveledWays.slice(roadCount);
   data.cars = generateCars(data.parking);
   data.stats = {
     buildings: data.buildings.length,

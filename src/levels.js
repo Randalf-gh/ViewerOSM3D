@@ -13,6 +13,10 @@ export function elevationOf(way = {}) {
   return Number.isFinite(way.elevation) ? way.elevation : parseLayer(way.layer) * LAYER_HEIGHT;
 }
 
+export function pointElevation(point = {}, way = {}) {
+  return Number.isFinite(point.elevation) ? point.elevation : elevationOf(way);
+}
+
 export function wayLevel(tags = {}) {
   const layer = parseLayer(tags.layer);
   const tunnel = structureTag(tags.tunnel);

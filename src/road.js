@@ -39,7 +39,7 @@ export function ribbonSegments(points, halfWidth) {
   const offsets = clean.map((_, index) => offsetAt(clean, index, halfWidth));
   const segments = [];
   for (let index = 0; index < clean.length - 1; index++) {
-    if (offsets[index] && offsets[index + 1]) segments.push({ a: offsets[index], b: offsets[index + 1] });
+    if (offsets[index] && offsets[index + 1]) segments.push({ a: offsets[index], b: offsets[index + 1], aElevation: clean[index].elevation, bElevation: clean[index + 1].elevation });
   }
   return segments;
 }

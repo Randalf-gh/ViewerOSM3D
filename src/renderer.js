@@ -6,7 +6,7 @@ import { roofTriangles, extrusionColors } from './roofs.js';
 import { createPoiObject } from './poi-models.js';
 import { createConstantSpeedNavigation } from './navigation.js';
 import { createPoiPopup } from './poi-popup.js';
-import { createPedestrianController, isEditableTarget, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED } from './pedestrian.js';
+import { createPedestrianController, objectElevationAt, isEditableTarget, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED } from './pedestrian.js';
 import { createSurfaceMaterial } from './materials.js';
 import { fenceGeometries, hedgeGeometries } from './barrier-geometries.js';
 import { splitExtrusion } from './extrusion.js';
@@ -197,18 +197,20 @@ export function createViewer(container, assets = {}) {
     return geo;
   }
 
-  function ribbonGeometry(points, style, y) {
+  function ribbonGeometry(points, style, baseY, defaultElevation = 0) {
     const positions = [];
     const colors = [];
     const color = new THREE.Color(style.color);
-    for (const { a, b } of ribbonSegments(points, style.width / 2)) {
+    for (const { a, b, aElevation, bElevation } of ribbonSegments(points, style.width / 2)) {
+      const aY = baseY + (Number.isFinite(aElevation) ? aElevation : defaultElevation);
+      const bY = baseY + (Number.isFinite(bElevation) ? bElevation : defaultElevation);
       const vertices = [
-        [a.left.x, y, a.left.z],
-        [a.right.x, y, a.right.z],
-        [b.left.x, y, b.left.z],
-        [b.left.x, y, b.left.z],
-        [a.right.x, y, a.right.z],
-        [b.right.x, y, b.right.z],
+        [a.left.x, aY, a.left.z],
+        [a.right.x, aY, a.right.z],
+        [b.left.x, bY, b.left.z],
+        [b.left.x, bY, b.left.z],
+        [a.right.x, aY, a.right.z],
+        [b.right.x, bY, b.right.z],
       ];
       for (const v of vertices) {
         positions.push(v[0], v[1], v[2]);
@@ -304,7 +306,7 @@ export function createViewer(container, assets = {}) {
     for (const [layer, group] of [...groups.entries()].sort((a, b) => a[0] - b[0])) {
       const geometries = group.map((item) => {
         const elevation = elevationOf(item);
-        return ribbonGeometry(item.points, item.style, baseY + elevation);
+        return ribbonGeometry(item.points, item.style, baseY, elevation);
       });
       addMerged(geometries, material, false, renderOrder + layer);
     }
@@ -374,11 +376,12 @@ export function createViewer(container, assets = {}) {
     const pointPois = [];
     const modelObjects = [];
     for (const poi of data.pois) {
-      const object = poi.model ? createPoiObject(poi, assets) : null;
+      const elevation = objectElevationAt(poi, currentRoads);
+      const groundedPoi = { ...poi, elevation };
+      const object = poi.model ? createPoiObject(groundedPoi, assets) : null;
       if (object) {
-        const elevation = Number.isFinite(poi.elevation) ? poi.elevation : 0;
         object.position.set(poi.x, elevation, poi.z);
-        object.userData.poi = poi;
+        object.userData.poi = groundedPoi;
         object.traverse((child) => {
           if (child.isMesh) {
             child.castShadow = true;
@@ -388,15 +391,17 @@ export function createViewer(container, assets = {}) {
         modelObjects.push(object);
         content.add(object);
       } else {
-        pointPois.push(poi);
+        pointPois.push(groundedPoi);
       }
     }
     for (const car of data.cars || []) {
-      const object = createPoiObject(car, assets);
+      const elevation = objectElevationAt(car, currentRoads);
+      const groundedCar = { ...car, elevation };
+      const object = createPoiObject(groundedCar, assets);
       if (!object) continue;
-      object.position.set(car.x, 0.08, car.z);
+      object.position.set(car.x, elevation + 0.08, car.z);
       object.rotation.y = car.rotation || 0;
-      object.userData.poi = car;
+      object.userData.poi = groundedCar;
       object.traverse((child) => {
         if (child.isMesh) {
           child.castShadow = true;

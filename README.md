@@ -16,7 +16,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
 - Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages et points d’intersection canonicalisés pour éviter le clignotement
 - Voies multi-niveaux : `tunnel=*` et `bridge=*` (toute valeur sauf `no`) sont identifiables, et `layer` (0 par défaut) place les routes et rails à 4 m par niveau ; les croisements entre niveaux différents ne sont pas fusionnés
-- Les extrémités connectées entre niveaux sont reliées par des rampes progressives (20 m maximum), avec altitude interpolée le long des segments ; les murs latéraux suivent ces rampes et bloquent le franchissement des parois de tunnel
+- Les extrémités connectées entre niveaux sont reliées par des rampes progressives (20 m maximum) uniquement aux jonctions impliquant un tunnel ou un pont, avec altitude interpolée le long des segments ; les murs latéraux suivent ces rampes et bloquent le franchissement des parois de tunnel
 - Les POI et les voitures générées sont ancrés sur la hauteur de sol ou de rampe sous leur position
 - UV des haies proportionnels à leurs dimensions pour éviter l’étirement des textures
 - Panneaux d’information 3D pour `information=board`

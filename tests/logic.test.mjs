@@ -16,7 +16,7 @@ import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigatio
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
 import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, roadElevationAt, objectElevationAt, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
-import { LAYER_HEIGHT, elevationOf, parseLayer, wayLevel } from '../src/levels.js';
+import { LAYER_HEIGHT, elevationOf, parseLayer, pointElevation, wayLevel } from '../src/levels.js';
 
 test('isClosedWay', () => {
   assert.equal(isClosedWay(['1', '2', '1']), false);
@@ -67,7 +67,7 @@ test('niveaux : layer, tunnels et ponts', () => {
 
 test('connectRoadLevels crée une rampe continue et ancre les objets dessus', () => {
   const ground = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], elevation: 0, style: { width: 4 } };
-  const lower = { points: [{ x: 10, z: 0 }, { x: 30, z: 0 }], elevation: -4, style: { width: 4 } };
+  const lower = { points: [{ x: 10, z: 0 }, { x: 30, z: 0 }], elevation: -4, structure: 'tunnel', style: { width: 4 } };
   const roads = connectRoadLevels([ground, lower], 20);
   assert.equal(roads[1].points[0].elevation, 0);
   assert.equal(roads[1].points[1].elevation, -4);
@@ -78,6 +78,26 @@ test('connectRoadLevels crée une rampe continue et ancre les objets dessus', ()
   assert.equal(objectElevationAt({ x: 20, z: 0 }, roads), -2);
   assert.ok(Math.abs(objectElevationAt({ x: 11, z: 0 }, roads) + 0.2) < 1e-9);
   assert.equal(objectElevationAt({ x: 100, z: 100 }, [], -4), -4);
+});
+
+test('connectRoadLevels préserve les jointures et les altitudes canoniques', () => {
+  const shared = { x: 10, z: 0 };
+  const first = { points: [{ x: 0, z: 0 }, shared], elevation: 0, style: { width: 4 } };
+  const second = { points: [shared, { x: 20, z: 0 }], elevation: 0, style: { width: 4 } };
+  const lower = { points: [{ x: 0, z: 0 }, { x: 0, z: 10 }], elevation: -4, structure: 'tunnel', style: { width: 4 } };
+  const roads = connectRoadLevels([first, second, lower], 20);
+  assert.strictEqual(roads[0].points[1], roads[1].points[0]);
+  assert.strictEqual(roads[0].points[0], roads[2].points[0]);
+  assert.equal(pointElevation(roads[2].points[0], roads[2]), 0);
+  assert.equal(pointElevation(roads[2].points[1], roads[2]), -4);
+});
+
+test('connectRoadLevels ne modifie pas les ways sans tunnel ou pont', () => {
+  const ground = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], elevation: 0, style: { width: 4 } };
+  const lower = { points: [{ x: 10, z: 0 }, { x: 30, z: 0 }], elevation: -4, style: { width: 4 } };
+  const roads = connectRoadLevels([ground, lower], 20);
+  assert.strictEqual(roads[0], ground);
+  assert.strictEqual(roads[1], lower);
 });
 
 test('ribbonSegments partage les points aux virages et ignore les doublons', () => {
@@ -114,6 +134,11 @@ test('murs de tunnel : rampe, ancrage et impossibilité de traverser', () => {
   const quads = retainingWallQuads([ramp], 0.3, 0.05);
   assert.equal(quads.length, 2);
   assert.ok(quads.every((quad) => quad.some((point) => point.y === 0.05)));
+  for (const quad of quads) {
+    const triangles = quadTriangles(quad);
+    assert.equal(triangles.length, 3);
+    assert.ok(new Set(triangles.map((point) => point.y)).size > 1);
+  }
   const road = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], style: { width: 4 }, elevation: -4 };
   const walls = retainingWallSegments([road], 0.3, 0.05);
   const current = { x: 5, z: 0 };

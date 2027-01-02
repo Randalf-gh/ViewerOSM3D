@@ -1,5 +1,5 @@
 import { isClosedWay } from './parser.js';
-import { roadStyle, wayCategory, poiInfo, RAIL_STYLE } from './catalog.js';
+import { roadStyle, railStyle, wayCategory, poiInfo } from './catalog.js';
 import { buildingSpec } from './buildings.js';
 import { fenceSpec, hedgeSpec } from './barriers.js';
 import { generateCars } from './cars.js';
@@ -86,8 +86,8 @@ export function buildSceneData(osm) {
     const level = wayLevel(way.tags);
     if (category === 'fence') data.fences.push({ points: pts, ...fenceSpec(way.tags) });
     else if (category === 'hedge') data.hedges.push({ points: pts, ...hedgeSpec(way.tags) });
-    else if (category === 'road') data.roads.push({ points: pts, style: roadStyle(way.tags.highway), ...level });
-    else if (category === 'rail') data.rails.push({ points: pts, style: RAIL_STYLE, ...level });
+    else if (category === 'road') data.roads.push({ points: pts, style: roadStyle(way.tags), ...level });
+    else if (category === 'rail') data.rails.push({ points: pts, style: railStyle(way.tags), ...level });
     else if (!isClosedWay(way.refs)) continue;
     else if (category === 'building') {
       const poly = pts.slice(0, -1);

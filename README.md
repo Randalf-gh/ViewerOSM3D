@@ -14,7 +14,7 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
   - `hipped` / `half-hipped` / `dome` / `onion` etc. : approximation par reduction vers le centroïde
   - `pyramidal` : pyramide vers un point
 - Hauteur de toit via `roof:height` / `roof:levels`, sinon estimée d'après la taille du bâtiment
-- Routes et rails avec largeur et couleur selon leur classe, jointures partagées dans les virages et points d’intersection canonicalisés pour éviter le clignotement
+- Routes et rails avec largeur et couleur selon leur classe, en respectant les tags explicites `width` et `colour`/`color` ; jointures partagées dans les virages et points d’intersection canonicalisés pour éviter le clignotement
 - Voies multi-niveaux : `tunnel=*` et `bridge=*` (toute valeur sauf `no`) sont identifiables, et `layer` (0 par défaut) place les routes et rails à 4 m par niveau ; les croisements entre niveaux différents ne sont pas fusionnés
 - Les extrémités connectées entre niveaux sont reliées par des rampes progressives (20 m maximum) uniquement aux jonctions impliquant un tunnel ou un pont, avec altitude interpolée le long des segments ; les murs latéraux suivent ces rampes et bloquent le franchissement des parois de tunnel
 - Les POI et les voitures générées sont ancrés sur la hauteur de sol ou de rampe sous leur position
@@ -25,11 +25,11 @@ Visualiseur 3D de fichiers OpenStreetMap (`.osm`), basé sur [Three.js](https://
 - Haies `barrier=hedge` volumétriques avec hauteur, largeur et couleur personnalisables
 - Zones d'eau, espaces verts et autres zones
 - Points d'intérêt (amenity, shop, tourism, leisure, historic...) ; les bancs, arbres, bornes d’incendie, poubelles, lampadaires, bollards (`barrier=bollard` ou `highway=bollard`) et boîtes aux lettres sont représentés par des objets 3D low-poly. Le bollard rouge et blanc avec clé reproduit l’exemple CC0 de [Florian Edelmann](https://wiki.openstreetmap.org/wiki/File:Traffic_bollard_removable_with_key_on_a_footway.jpg)
-- Les tags `colour` ou `color` adaptent la couleur principale des modèles POI
+- Les tags `colour` ou `color` adaptent la couleur principale des modèles POI ; le tag `height` ajuste la hauteur verticale des modèles existants sans changer leur empreinte au sol
 - Arbres : sapin conique pour `leaf_cycle=evergreen`, feuillu à couronne arrondie sinon ; hauteur via `height` ou `est_height`
 - Survol ou clic sur un POI (point coloré ou objet 3D) : popup avec tous les tags de l’objet
 - Navigation : zoom et déplacement à vitesse monde constante, sans inertie
-- Rendu PBR : textures procédurales et assets open source Poly Haven pour l’asphalte, l’herbe, les feuilles, les façades et les toits, HDRI, ciel dynamique, environnement et ombres douces
+- Rendu PBR : textures procédurales et assets open source Poly Haven pour l’asphalte, l’herbe, les feuilles, les façades et les toits, HDRI, ciel dynamique, environnement, ombres douces et léger brouillard atmosphérique proportionnel à la scène
 - Banc 3D glTF open source avec repli sur le modèle procédural
 - Mode piéton (`V`) : vue première personne à 1,8 m au-dessus du sol ou de la route, déplacement ASWD/ZQSD libre hors routes avec collisions et glissement le long des bâtiments, suivi en pente de l’altitude des routes multi-niveaux et impossibilité de traverser les murs de tunnel, vitesse réglable de 1 à 50 m/s (10 m/s par défaut), souris pour le regard et molette pour le zoom
 - Relations `multipolygon` (assemblage des contours extérieurs)

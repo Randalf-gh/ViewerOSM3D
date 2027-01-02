@@ -7,13 +7,14 @@ import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
 import { fenceSpec, hedgeSpec } from '../src/barriers.js';
 import { ribbonSegments, connectRoadIntersections } from '../src/road.js';
+import { quadTriangles, retainingWallQuads } from '../src/road-walls.js';
 import { generateCars, carFits, CAR_SHAPES } from '../src/cars.js';
 import { isPositionBlocked, resolveBuildingCollisions, findFreePosition } from '../src/collisions.js';
 import { panSpeedForDistance, zoomSpeedForDistance, createConstantSpeedNavigation } from '../src/navigation.js';
 import { isEvergreenTree, treeHeight, DEFAULT_TREE_HEIGHT } from '../src/trees.js';
 import { createRandom, normalFromHeight } from '../src/procedural-textures.js';
-import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
-import { LAYER_HEIGHT, parseLayer, wayLevel } from '../src/levels.js';
+import { EYE_HEIGHT, WALK_SPEED, MIN_WALK_SPEED, MAX_WALK_SPEED, PEDESTRIAN_FOV, movementDelta, lookAngles, fovAfterWheel, nearestRoadPoint, roadElevationAt, constrainToRoads, clampWalkSpeed, createPedestrianController, isEditableTarget } from '../src/pedestrian.js';
+import { LAYER_HEIGHT, elevationOf, parseLayer, wayLevel } from '../src/levels.js';
 
 test('isClosedWay', () => {
   assert.equal(isClosedWay(['1', '2', '1']), false);
@@ -49,6 +50,7 @@ test('niveaux : layer, tunnels et ponts', () => {
   assert.equal(parseLayer(undefined), 0);
   assert.equal(parseLayer('-2'), -2);
   assert.equal(parseLayer('invalid'), 0);
+  assert.equal(elevationOf({ layer: '-2' }), -8);
   assert.deepEqual(wayLevel({}), { layer: 0, elevation: 0, tunnel: false, bridge: false, structure: null });
   const tunnel = wayLevel({ tunnel: 'yes', layer: '-1' });
   assert.equal(tunnel.structure, 'tunnel');
@@ -68,6 +70,22 @@ test('ribbonSegments partage les points aux virages et ignore les doublons', () 
   assert.deepEqual(segments[0].b.left, { x: 8, z: 2 });
   assert.deepEqual(segments[0].b.right, { x: 12, z: -2 });
   assert.deepEqual(ribbonSegments([{ x: 0, z: 0 }, { x: 0, z: 0 }], 2), []);
+});
+
+test('retainingWallQuads dessine les murs des routes sous le sol', () => {
+  const road = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], style: { width: 4 }, elevation: -4 };
+  const quads = retainingWallQuads([road], 0.3, 0.05);
+  assert.equal(quads.length, 2);
+  assert.equal(quads[0][0].z, 2);
+  assert.equal(quads[1][0].z, -2);
+  for (const quad of quads) {
+    assert.equal(quad.length, 4);
+    assert.equal(quadTriangles(quad).length, 6);
+    assert.strictEqual(quadTriangles(quad)[3], quad[0]);
+    assert.ok(quad.some((point) => Math.abs(point.y + 3.7) < 1e-9));
+    assert.ok(quad.some((point) => point.y === 0.05));
+  }
+  assert.deepEqual(retainingWallQuads([{ ...road, elevation: 0 }], 0.3, 0.05), []);
 });
 
 test('connectRoadIntersections partage les points aux croisements', () => {
@@ -272,6 +290,19 @@ test('piéton : positionnement initial sur la rue', () => {
   assert.deepEqual(nearestRoadPoint({ x: 5, z: 5 }, []), { x: 5, z: 5 });
 });
 
+test('piéton : altitude de route et choix du niveau aux croisements', () => {
+  const roads = [
+    { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], style: { width: 4 }, elevation: 0 },
+    { points: [{ x: 5, z: -5 }, { x: 5, z: 5 }], style: { width: 4 }, elevation: -4 },
+    { points: [{ x: 5, z: -5 }, { x: 5, z: 5 }], style: { width: 4 }, elevation: 4 },
+  ];
+  assert.equal(roadElevationAt({ x: 5, z: 0 }, roads, 0), 0);
+  assert.equal(roadElevationAt({ x: 5, z: 0 }, roads, -4), -4);
+  assert.equal(roadElevationAt({ x: 5, z: 0 }, roads, 4), 4);
+  assert.equal(roadElevationAt({ x: 5, z: 0 }, [roads[1]]), -4);
+  assert.equal(roadElevationAt({ x: 20, z: 20 }, roads, -4), 0);
+});
+
 test('piéton : déplacement contraint à l’emprise des rues', () => {
   const roads = [{ points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], style: { width: 4 } }];
   assert.deepEqual(constrainToRoads({ x: 5, z: 1 }, roads), { x: 5, z: 1 });
@@ -363,6 +394,15 @@ test('piéton : contrôleur, marche, regard et sortie', () => {
     dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
     controller.update(1);
     assert.ok(camera.position.z <= -0.35);
+    dispatch(windowListeners, 'keyup', { code: 'KeyW' });
+    const levelRoad = { points: [{ x: 0, z: 0 }, { x: 10, z: 0 }], style: { width: 4 }, elevation: -4 };
+    controller.enter({ position: { x: 5, z: 0 }, direction: { x: 1, y: 0, z: 0 }, roads: [levelRoad] });
+    assert.equal(camera.position.y, EYE_HEIGHT - 4);
+    controller.setSpeed(WALK_SPEED);
+    dispatch(windowListeners, 'keydown', { code: 'KeyW', target: null, preventDefault() {} });
+    controller.update(0.25);
+    assert.ok(camera.position.x > 5);
+    assert.equal(camera.position.y, EYE_HEIGHT - 4);
     dispatch(windowListeners, 'keyup', { code: 'KeyW' });
     controller.exit();
     assert.equal(controller.isActive(), false);

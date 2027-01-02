@@ -22,8 +22,23 @@ export const RAIL_STYLE = { color: 0x546e7a, width: 3 };
 
 const NON_ROAD_HIGHWAY = new Set(['no', 'planned', 'construction', 'proposed']);
 
-export function roadStyle(highway) {
-  return ROAD_STYLES[highway] || ROAD_STYLES.default;
+function styleWithTags(fallback, tags = {}) {
+  const width = Number.parseFloat(tags.width);
+  const colour = poiColour(tags);
+  return {
+    ...fallback,
+    color: colour ?? fallback.color,
+    width: Number.isFinite(width) && width > 0 ? width : fallback.width,
+  };
+}
+
+export function roadStyle(highwayOrTags) {
+  const tags = typeof highwayOrTags === 'string' ? { highway: highwayOrTags } : highwayOrTags || {};
+  return styleWithTags(ROAD_STYLES[tags.highway] || ROAD_STYLES.default, tags);
+}
+
+export function railStyle(tags = {}) {
+  return styleWithTags(RAIL_STYLE, tags);
 }
 
 export function wayCategory(tags) {

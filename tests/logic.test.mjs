@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isClosedWay } from '../src/parser.js';
-import { roadStyle, wayCategory, poiInfo, poiModel, poiColour } from '../src/catalog.js';
+import { roadStyle, railStyle, wayCategory, poiInfo, poiModel, poiColour } from '../src/catalog.js';
 import { parseHeight, parseColor, buildingColor, roofColor, roofShape, roofHeight, buildingSpec, DEFAULT_BUILDING_COLOR } from '../src/buildings.js';
 import { roofTriangles, extrusionColors } from '../src/roofs.js';
 import { makeProjector, joinRings, buildSceneData } from '../src/scene-data.js';
@@ -41,6 +41,14 @@ test('wayCategory', () => {
 test('roadStyle et poiInfo', () => {
   assert.equal(roadStyle('motorway').width, 14);
   assert.equal(roadStyle('unknown-road').width, 5);
+  assert.equal(roadStyle({ highway: 'primary', width: '8.5 m', colour: '#123456' }).width, 8.5);
+  assert.equal(roadStyle({ highway: 'primary', width: '8.5 m', colour: '#123456' }).color, 0x123456);
+  assert.equal(roadStyle({ highway: 'primary', color: 'blue' }).color, 0x0000ff);
+  assert.equal(roadStyle({ highway: 'primary', width: 'invalid', colour: 'invalid' }).width, 11);
+  assert.equal(roadStyle({ highway: 'primary', width: 'invalid', colour: 'invalid' }).color, 0xf57c00);
+  assert.equal(railStyle({ width: '2.5', color: 'red' }).width, 2.5);
+  assert.equal(railStyle({ width: '2.5', color: 'red' }).color, 0xff0000);
+  assert.equal(railStyle().width, 3);
   assert.equal(poiInfo({ amenity: 'cafe' }).color, 0xff9800);
   assert.equal(poiInfo({ shop: 'bakery', name: 'Boulangerie' }).name, 'Boulangerie');
   assert.equal(poiInfo({}), null);
@@ -719,6 +727,27 @@ test('buildSceneData catégorise et applique couleur et toit', () => {
   assert.ok(data.pois.some((p) => p.model === 'bench'));
   assert.ok(data.pois.some((p) => p.model === 'tree'));
   assert.ok(data.pois.some((p) => p.model === 'fireHydrant'));
+});
+
+test('buildSceneData respecte les largeurs et couleurs OSM explicites', () => {
+  const node = (id, lat, lon) => [id, { lat, lon, tags: {} }];
+  const osm = {
+    nodes: new Map([
+      node('1', 48.85, 2.35),
+      node('2', 48.85, 2.351),
+      node('3', 48.851, 2.351),
+    ]),
+    ways: new Map([
+      ['road', { refs: ['1', '2'], tags: { highway: 'primary', width: '8.5 m', colour: '#123456' } }],
+      ['rail', { refs: ['2', '3'], tags: { railway: 'rail', width: '2.5', color: 'red' } }],
+    ]),
+    relations: [],
+  };
+  const data = buildSceneData(osm);
+  assert.equal(data.roads[0].style.width, 8.5);
+  assert.equal(data.roads[0].style.color, 0x123456);
+  assert.equal(data.rails[0].style.width, 2.5);
+  assert.equal(data.rails[0].style.color, 0xff0000);
 });
 
 test('buildSceneData détecte les parkings, les voitures et les panneaux', () => {

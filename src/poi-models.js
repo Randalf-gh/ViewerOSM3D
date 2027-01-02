@@ -293,15 +293,28 @@ const factories = {
   car: createCar,
 };
 
-export function createPoiObject(poi = {}, assets = {}) {
-  if (poi.model === 'bench' && assets.models?.bench) {
-    const group = createAssetBench(poi, assets.models.bench);
-    group.name = poi.model;
-    return group;
-  }
-  const factory = factories[poi.model];
-  if (!factory) return null;
-  const group = factory(poi, assets);
-  group.name = poi.model;
+function applyExplicitHeight(group, poi) {
+  if (poi.model === 'tree' || poi.model === 'car') return group;
+  const height = Number.parseFloat(poi.tags?.height);
+  if (!Number.isFinite(height) || height <= 0) return group;
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const currentHeight = box.max.y - box.min.y;
+  if (currentHeight <= 0) return group;
+  group.scale.y *= height / currentHeight;
+  group.updateMatrixWorld(true);
   return group;
+}
+
+export function createPoiObject(poi = {}, assets = {}) {
+  let group;
+  if (poi.model === 'bench' && assets.models?.bench) {
+    group = createAssetBench(poi, assets.models.bench);
+  } else {
+    const factory = factories[poi.model];
+    if (!factory) return null;
+    group = factory(poi, assets);
+  }
+  group.name = poi.model;
+  return applyExplicitHeight(group, poi);
 }

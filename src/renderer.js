@@ -27,6 +27,7 @@ export function createViewer(container, assets = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xb8c5d0);
+  scene.fog = new THREE.Fog(0xb8c5d0, 1000, 100000);
   const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 2000000);
   camera.position.set(300, 400, 300);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -334,6 +335,8 @@ export function createViewer(container, assets = {}) {
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z, 50);
+    scene.fog.near = Math.max(maxDim * 1.5, 100);
+    scene.fog.far = Math.max(scene.fog.near * 4, maxDim * 8);
     const dist = maxDim * 1.1;
     controls.target.copy(center);
     camera.position.set(center.x + dist * 0.6, center.y + dist * 0.7, center.z + dist * 0.6);
